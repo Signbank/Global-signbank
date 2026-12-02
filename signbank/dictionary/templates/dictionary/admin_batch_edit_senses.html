@@ -130,8 +130,7 @@ function clearForm() {
 .actions {
     color: white !important;
     background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
 }
 .actionLabel {
     border: 1px solid;
@@ -150,8 +149,7 @@ function clearForm() {
 }
 .actionButton {
     padding: 0;
-    border: 0px;
-    border-width: 0px;
+    border-width: 0;
     margin: 0 0 0 0;
     border-radius: 6px;
     text-align: center;
@@ -161,7 +159,7 @@ function clearForm() {
 }
 .actionButton:active:focus {
     text-decoration: none;
-    background-color: none;
+    background-color: transparent;
     outline: none;
 }
 .tags-cell {
@@ -176,7 +174,7 @@ input {
     padding: 2px;
 }
 input[type=text] {
-    border: none;
+    appearance: none;
     background-color: rgba(50,50,50,10%);
     margin: 2px;
     padding-right: 5px;
@@ -197,15 +195,14 @@ input[type=number] {
     padding: 5px;
 }
 .table-responsive {
-    border: 0px 0px 0px 0px;
+    border: none;
 }
 .table-responsive tr {
-    border: 0px 0px 0px 0px;
+    border: none;
 }
 .table-condensed {
     border-collapse: collapse;
-    border: 0px 0px 0px 0px;
-    border-bottom-width: 0px;
+    border: none;
     box-sizing: content-box;
 }
 .table-condensed td {
@@ -219,9 +216,7 @@ input[type=number] {
     box-sizing: content-box;
 }
 .table-simple tr {
-    border-top: 0px;
-    border-bottom: 0px;
-    border: 0px 0px 0px 0px;
+    border: none;
     padding-top: 10px;
     padding-bottom: 10px;
 }
