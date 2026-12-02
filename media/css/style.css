@@ -355,15 +355,9 @@ body {
     background:#0089e0;
     color:#fff;
     text-decoration:none;
-    -moz-border-radius-bottomright:4px;
-    -webkit-border-bottom-right-radius:4px; 
     border-bottom-right-radius:4px;
-    -moz-border-radius-topright:4px;
-    -webkit-border-top-right-radius:4px;    
     border-top-right-radius:4px;
-    
-    
-    }
+}
     
 .tag:before {
     content:"";
@@ -386,15 +380,10 @@ body {
     float:left;
     width:4px;
     height:4px;
-    -moz-border-radius:2px;
-    -webkit-border-radius:2px;
     border-radius:2px;
     background:#fff;
-    -moz-box-shadow:-1px -1px 2px #004977;
-    -webkit-box-shadow:-1px -1px 2px #004977;
     box-shadow:-1px -1px 2px #004977;
-    }
-    
+}
     
 
 .tagdelete {
@@ -419,9 +408,7 @@ body {
   font-size: 24px;
   line-height: 30px;
   border: 2px solid black;
-  -webkit-border-radius: 8px;
-     -moz-border-radius: 8px;
-          border-radius: 8px;
+  border-radius: 8px;
   outline: none;
 }
 
@@ -435,9 +422,7 @@ body {
 }
 
 .tt-query {
-  -webkit-box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
-     -moz-box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
-          box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+     box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
 }
 
 .tt-hint {
@@ -449,15 +434,10 @@ body {
   margin-top: 12px;
   padding: 8px 0;
   background-color: white;
-  border: 1px solid black;
   opacity: 50%;
   border: 1px solid rgba(0, 0, 0, 0.2);
-  -webkit-border-radius: 8px;
-     -moz-border-radius: 8px;
-          border-radius: 8px;
-  -webkit-box-shadow: 0 5px 10px rgba(0,0,0,0.2);
-     -moz-box-shadow: 0 5px 10px rgba(0,0,0,0.2);
-          box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+  border-radius: 8px;
+  box-shadow: 0 5px 10px rgba(0,0,0,0.2);
 }
 
 .tt-suggestion {
@@ -506,7 +486,7 @@ body {
 .thumbnail_container
 {
     float: left;
-    margin: .5px 10px .5px 0;
+    margin: 0.5px 10px 0.5px 0;
     overflow: hidden;
 
     border: 1px solid #ddd;
@@ -554,11 +534,7 @@ body {
 }
 
 tr.rotated th {
-    -webkit-transform: rotate(-45deg);
-  -moz-transform: rotate(-45deg);
-  -ms-transform: rotate(-45deg);
-  -o-transform: rotate(-45deg);
-  transform: rotate(-45deg);
+    transform: rotate(-45deg);
 }
 
 #searchresults
@@ -572,7 +548,7 @@ tr.rotated th {
     color: hsla(0, 0%, 0%, 0.35);
 }
 
-.search_result:hover, search_result:active, a.active
+.search_result:hover, .search_result:active, a.active
 {
     color: hsla(0, 0%, 0%, 0.7);
     text-decoration: none;
@@ -887,7 +863,7 @@ input {
     color: inherit;
 }
 
-.modal fade {
+.modal.fade {
     background-color: inherit;
     color: inherit;
 }
@@ -961,7 +937,6 @@ input {
 }
 .collapse-dark {
     border: solid 1px var(--well-background) !important;
-    border-top-width: 1px !important;
 }
 
 .panel-default-dark {
@@ -1032,7 +1007,6 @@ input {
     color: var(--text-input-text) !important;
 }
 .td-dark > input {
-    border-top-color: var(--text-input-field) !important;
     border-color: var(--text-input-field) !important;
     background-color: var(--text-input-field) !important;
     border: solid 1px var(--text-input-border) !important;
@@ -1162,7 +1136,6 @@ input {
     color: var(--panel-heading-text) !important;
 }
 .query-toggles-dark > tbody > tr > td {
-    border-left: 2px solid var(--well-border);
     color: var(--panel-heading-text) !important;
     border: 1px solid var(--well-border) !important;
 }
@@ -1264,11 +1237,9 @@ input {
     border-color: black !important;
     opacity: 100%;
     color: black !important;
-    border: black !important;
 }
 .morphtypeahead-dark {
     background-color: var(--typeahead-dark-background) !important;
-    border-color: var(--typeahead-dark-border) !important;
     color: var(--typeahead-dark-color) !important;
     border: solid 1px var(--typeahead-dark-border) !important;
 }
@@ -1276,7 +1247,6 @@ input {
     background-color: white !important;
     border-color: black !important;
     color: black !important;
-    border: black !important;
 }
 .lemmatypeahead-dark {
     background-color: var(--typeahead-dark-background) !important;
@@ -1288,7 +1258,6 @@ span ::placeholder {
     color: var(--text-input-border) !important;
 }
 .td-dark > span > input {
-    border-top-color: var(--text-input-field) !important;
     border-color: var(--text-input-field) !important;
     background-color: var(--text-input-field) !important;
     border: solid 1px var(--text-input-border) !important;

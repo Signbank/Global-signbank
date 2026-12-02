@@ -27,7 +27,7 @@
 }
 
 table {
-    margin: 0px 0px 0px 0px important!;
+    margin: 0 0 0 0 !important;
 }
 .frequency-table-light {
     border: 1px solid black !important;
@@ -58,7 +58,5 @@ table {
     border-bottom: 1px solid black !important;
 }
 .table-bordered > tbody > tr {
-    border-top: 1px solid black !important;
-    border-bottom: 1px solid black !important;
     border: 1px solid black !important;
 }
