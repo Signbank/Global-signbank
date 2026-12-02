@@ -2250,12 +2250,10 @@ def write_package_file_for_dataset(language_code, dataset, extended_fields=False
     if os.path.exists(archive_file_path):
         return archive_file_name
 
-    video_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]:
-                      f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.videofile.name}'
+    video_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]: f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.videofile.name}'
                   for gv in GlossVideo.objects.filter(gloss__in=available_glosses, glossvideonme=None, glossvideoperspective=None, version=0)
                   if gv.videofile and gv.videofile.name and os.path.exists(str(gv.videofile.path))}
-    image_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]:
-                      f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.poster_file()}'
+    image_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]: f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.poster_file()}'
                   for gv in GlossVideo.objects.filter(gloss__in=available_glosses, glossvideonme=None, glossvideoperspective=None, version=0)
                   if gv.videofile and gv.videofile.name and os.path.exists(str(gv.videofile.path))}
 
