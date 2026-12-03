@@ -1380,17 +1380,16 @@ span ::placeholder {
 .td-dark ::placeholder {
     color: var(--text-input-border) !important;
 }
-
+*/
 .twitter-typeahead {
     background-color: inherit !important;
     color: inherit !important;
-    border: solid 1px inherit !important;
+    border: solid 1px currentColor !important;
 }
 .tt-hint {
     background-color: inherit !important;
     color: inherit !important;
 }
-*/
 .pages-form-dark {
     color: var(--panel-heading-text) !important;
 }

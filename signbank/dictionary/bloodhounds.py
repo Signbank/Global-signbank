@@ -18,13 +18,21 @@ def semField_ajax_complete(request, prefix):
 
 def fieldchoice_ajax_complete(request, field, prefix):
     """Return a list of field choices matching the search term"""
+    dark_mode = False
+    if 'dark_mode' in request.session.keys():
+        dark_mode = request.session['dark_mode']
+
     qs = FieldChoice.objects.filter(field__iexact=field).distinct().order_by('name')
     qs = qs.filter(name__istartswith=prefix)
 
     result = []
     for f in qs:
-        result += [{'name': f'{f.name}', 'machine_value': f.machine_value,
-                    'color': f.field_color if f.field_color[0] == '#' else f'#{f.field_color}'}]
+        if f.field_color in ['ffffff', '#ffffff'] and dark_mode:
+            result += [{'name': f'{f.name}', 'machine_value': f.machine_value,
+                        'color': '#000000'}]
+        else:
+            result += [{'name': f'{f.name}', 'machine_value': f.machine_value,
+                        'color': f.field_color if f.field_color[0] == '#' else f'#{f.field_color}'}]
 
     return JsonResponse(result, safe=False)
 
@@ -32,12 +40,20 @@ def fieldchoice_ajax_complete(request, field, prefix):
 def domhndsh_ajax_complete(request, prefix):
     """Return a list of handshapes matching the search term
     as a JSON structure suitable for typeahead."""
+    dark_mode = False
+    if 'dark_mode' in request.session.keys():
+        dark_mode = request.session['dark_mode']
+
     qs = Handshape.objects.filter(name__istartswith=prefix).order_by('name')
 
     result = []
     for g in qs:
-        result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
-                    'color': g.field_color if g.field_color[0] == '#' else f'#{g.field_color}'}]
+        if g.field_color in ['ffffff', '#ffffff'] and dark_mode:
+            result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
+                        'color': '#000000'}]
+        else:
+            result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
+                        'color': g.field_color if g.field_color[0] == '#' else f'#{g.field_color}'}]
 
 
     return JsonResponse(result, safe=False)
@@ -46,12 +62,20 @@ def domhndsh_ajax_complete(request, prefix):
 def subhndsh_ajax_complete(request, prefix):
     """Return a list of handshapes matching the search term
     as a JSON structure suitable for typeahead."""
+    dark_mode = False
+    if 'dark_mode' in request.session.keys():
+        dark_mode = request.session['dark_mode']
+
     qs = Handshape.objects.filter(name__istartswith=prefix).order_by('name')
 
     result = []
     for g in qs:
-        result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
-                    'color': g.field_color if g.field_color[0] == '#' else f'#{g.field_color}'}]
+        if g.field_color in ['ffffff', '#ffffff'] and dark_mode:
+            result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
+                        'color': '#000000'}]
+        else:
+            result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
+                        'color': g.field_color if g.field_color[0] == '#' else f'#{g.field_color}'}]
 
 
     return JsonResponse(result, safe=False)
