@@ -122,7 +122,9 @@ body {
 
 }
 
-
+.alert {
+    background-color: inherit;
+}
 #leftblock {
    float: left;
    margin-left: 6px;
@@ -984,7 +986,6 @@ input {
     border-bottom-color: var(--well-background);
 }
 .collapse-light {
-    border: solid 1px currentColor !important;
     margin: 0 0 0 0;
     padding: 0 0 0 0;
 }
@@ -1068,6 +1069,12 @@ input:focus, input.form-control:focus {
     background-color: var(--button-default) !important;
     color: white !important;
     border-color: var(--button-default) !important;
+}
+.td-dark > textarea {
+    background-color: var(--text-container-dark-input-fill) !important;
+    color: white !important;
+    border: solid 1px var(--text-container-dark-input-border) !important;
+    box-shadow: var(--text-container-dark-input-fill) 0 1px 1px 0;
 }
 .td-light {
     border-top-color: inherit;

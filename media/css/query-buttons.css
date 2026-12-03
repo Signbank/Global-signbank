@@ -9,6 +9,7 @@
 
 select option {
     background-color: white;
+    appearance: none;
     color: black;
 }
 
@@ -19,7 +20,6 @@ select option {
 }
 
 .dropdown-menu {
-    display: block !important;
     z-index: 5;
 }
 
