@@ -28,16 +28,16 @@
     --table-dark-color: rgb(150, 150, 150);
     --table-dark-border: rgb(34, 34, 34);
     --dark-label-background: rgb(40, 40, 40);
-    --search-results-color: hsl(0, 0, 40%);
-    --search-results-dark: hsl(0, 0, 90%);
+    --search-results-color: hsl(0, 0%, 40%);
+    --search-results-dark: hsl(0, 0%, 90%);
     --search-results-luminosity: 0.35%;
     --search-results-luminosity-hover: 0.7%;
 }
 html,
 body {
   height: 100%;
-  margin: 0px;
-  padding: 0px;
+  margin: 0;
+  padding: 0;
   background-color: white;
   color: black;
   /* The html and body elements cannot have any padding or margin. */
@@ -53,9 +53,9 @@ body {
   /* Negative indent footer by its height */
   margin: auto auto -45px auto;
   /* Pad bottom by footer height */
-  padding: auto 0 45px auto;
-  position: auto;
-  /* Pad bottom to put space between footer and this wraper */
+  padding: 0 0 45px 0;
+  position: relative;
+  /* Pad bottom to put space between footer and this wrapper */
 }
 
 .footer {
@@ -73,7 +73,7 @@ body {
     width: 100%;
     margin-right: 9px;
     margin-bottom: 15px;
-    margin-top: 0px;
+    margin-top: 0;
     background-color: inherit;
     color: inherit;
 }
@@ -86,9 +86,9 @@ body {
 #signinfo {
     background-color: inherit;
     color: inherit;
-    margin-bottom: 0px;
+    margin-bottom: 0;
     margin-top: 10px;
-    padding-left: 0px;
+    padding-left: 0;
 }
 
 #signinfo .navbar-text {
@@ -101,7 +101,7 @@ body {
 
 
 #signs {
-   margin-right: 0em;
+   margin-right: 0;
    text-align: left;
    float: left;
    width: 338px;  /* to match rh edge of video container */
@@ -109,7 +109,7 @@ body {
 
 
 #definitionblock {
-   margin-top: 0px;
+   margin-top: 0;
    background-color: inherit;
    color: inherit;
 }
@@ -122,7 +122,9 @@ body {
 
 }
 
-
+.alert {
+    background-color: inherit;
+}
 #leftblock {
    float: left;
    margin-left: 6px;
@@ -237,7 +239,7 @@ table {
 
 #adminsearch #searchfields td {
     width: 33%;
-    border-top: 0px;
+    border-top: 0;
 }
 
 #adminsearch .table
@@ -247,7 +249,7 @@ table {
 
 #adminsearch .table-condensed .table-condensed
 {
-	margin-bottom: 0px;
+	margin-bottom: 0;
 }
 
 #adminsearch #searchpanels {
@@ -375,14 +377,8 @@ table {
     background:#0089e0;
     color:#fff;
     text-decoration:none;
-    -moz-border-radius-bottomright:4px;
-    -webkit-border-bottom-right-radius:4px;
     border-bottom-right-radius:4px;
-    -moz-border-radius-topright:4px;
-    -webkit-border-top-right-radius:4px;
     border-top-right-radius:4px;
-
-
     }
 
 .tag:before {
@@ -406,14 +402,10 @@ table {
     float:left;
     width:4px;
     height:4px;
-    -webkit-border-radius:2px;
     border-radius:2px;
     background:#fff;
-    -webkit-box-shadow:-1px -1px 2px #004977;
     box-shadow:-1px -1px 2px #004977;
-    }
-
-
+}
 
 .tagdelete {
     color: red;
@@ -437,8 +429,7 @@ table {
   background-color: var(--typeahead-background);
   opacity: 0.99;
   z-index: 9999 !important;
-  -webkit-border-radius: 8px;
-          border-radius: 8px;
+  border-radius: 8px;
   outline: none;
 }
 
@@ -455,8 +446,7 @@ table {
 }
 
 .tt-query {
-  -webkit-box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
-          box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
 }
 
 .tt-hint {
@@ -477,8 +467,7 @@ table {
   background-color: var(--typeahead-background);
   opacity: 0.99;
   z-index: 9999;
-  -webkit-border-radius: 8px;
-          border-radius: 8px;
+  border-radius: 8px;
 }
 
 .tt-suggestion {
@@ -515,7 +504,7 @@ table {
 {
   height:115px;
   margin: auto;
-  padding: 0px;
+  padding: 0;
   width: 115px;
   object-fit: cover;
 }
@@ -524,8 +513,8 @@ table {
 {
   height:115px;
   margin: auto;
-  padding: 0px;
-  max-width: auto;
+  padding: 0;
+  max-width: 200px;
   object-fit: cover;
 }
 
@@ -537,7 +526,7 @@ table {
 .thumbnail_container
 {
     float: left;
-    margin: .5px 10px .5px 0;
+    margin: 0.5px 10px 0.5px 0;
     overflow: hidden;
 
     border: 1px solid #ddd;
@@ -546,8 +535,8 @@ table {
 
 .search-results-collapsable
 {
-    border: 0px;
-    box-shadow: 0;
+    border: 0;
+    box-shadow: none;
 }
 
 .formbutton
@@ -585,10 +574,6 @@ table {
 }
 
 tr.rotated th {
-    -webkit-transform: rotate(-45deg);
-  -moz-transform: rotate(-45deg);
-  -ms-transform: rotate(-45deg);
-  -o-transform: rotate(-45deg);
   transform: rotate(-45deg);
 }
 
@@ -603,7 +588,7 @@ tr.rotated th {
     color: hsla(var(--search-results-color),var(--search-results-luminosity));
 }
 
-.search_result:hover, search_result:active, a.active
+.search_result:hover, .search_result:active, a.active
 {
     color: hsla(var(--search-results-color), var(--search-results-luminosity-hover));
     text-decoration: none;
@@ -627,10 +612,6 @@ tr.rotated th {
 .nav-tabs .nav-link
 {
     border: 1px solid transparent;
-        border-top-color: transparent;
-        border-right-color: transparent;
-        border-bottom-color: transparent;
-        border-left-color: transparent;
     border-top-left-radius: .25rem;
     border-top-right-radius: .25rem;
 }
@@ -674,7 +655,7 @@ tr.rotated th {
     text-align: center;
     text-decoration: none;
     line-height: 20px;
-    margin: 0px 10px 4px 10px;
+    margin: 0 10px 4px 10px;
 }
 
 .ribbon:before, .ribbon:after
@@ -732,7 +713,7 @@ tr.rotated th {
     object-fit: cover;
     width: 115px;
     height: 115px;
-    display:block;
+    display: block;
 }
 
 .exclude-field-choices
@@ -744,7 +725,7 @@ tr.rotated th {
 .exclude-field-choices th
 {
     position: sticky;
-    top: 0px;
+    top: 0;
     background-color: white;
 }
 
@@ -861,18 +842,26 @@ table .table-bordered {
     border: 1px solid black;
 }
 
-@body-bg {
-    background-color: inherit;
-    color: inherit;
+:root {
+    --body-bg: #ffffff;
+}
+
+body {
+    background-color: var(--body-bg);
+    color: currentColor;
 }
 
 .dark-mode {
   background-color: var(--dark-mode-very-dark) !important;
   color: var(--text-input-text) !important;
 }
-@media screen body {
-  background: inherit;
-  color: inherit;
+
+@media screen {
+    body {
+        background: inherit;
+        color: inherit;
+        border-top-color: inherit;
+    }
 }
 
 option {
@@ -911,7 +900,7 @@ input {
     color: inherit;
 }
 
-.modal fade {
+.modal.fade {
     background-color: inherit;
     color: inherit;
 }
@@ -997,16 +986,15 @@ input {
     border-bottom-color: var(--well-background);
 }
 .collapse-light {
-    border: solid 1px inherit !important;
     margin: 0 0 0 0;
     padding: 0 0 0 0;
 }
 .well-dark {
     background-color: var(--well-background) !important;
-    border: solid 1px inherit !important;
+    border: solid 1px currentColor !important;
 }
 .well-light {
-    border: solid 1px inherit !important;
+    border: solid 1px currentColor !important;
 }
 /* .nav-bar {
     border: solid 1px purple !important;
@@ -1076,12 +1064,17 @@ input:focus, input.form-control:focus {
 
     outline:none !important;
     box-shadow: none;
-    -webkit-box-shadow: none;
 }
 .td-dark > .btn-default-dark {
     background-color: var(--button-default) !important;
     color: white !important;
     border-color: var(--button-default) !important;
+}
+.td-dark > textarea {
+    background-color: var(--text-container-dark-input-fill) !important;
+    color: white !important;
+    border: solid 1px var(--text-container-dark-input-border) !important;
+    box-shadow: var(--text-container-dark-input-fill) 0 1px 1px 0;
 }
 .td-light {
     border-top-color: inherit;
@@ -1203,7 +1196,7 @@ input:focus, input.form-control:focus {
     background-color: var(--text-container-dark-input-fill) !important;
     color: white !important;
     border: solid 1px var(--text-container-dark-input-border) !important;
-    box-shadow: var(--text-container-dark-input-fill) 0px 1px 1px 0px;
+    box-shadow: var(--text-container-dark-input-fill) 0 1px 1px 0;
 }
 .query-toggles {
     border-left: 2px solid grey;
@@ -1316,7 +1309,7 @@ input:focus, input.form-control:focus {
     background-color: var(--typeahead-background) !important;
     border-color: var(--typeahead-color) !important;
     color: var(--typeahead-color) !important;
-    border: var(--typeahead-color) ! !important;
+    border: var(--typeahead-color) !important;
 }
 .morphtypeahead-dark {
     background-color: var(--typeahead-background) !important;
@@ -1387,17 +1380,16 @@ span ::placeholder {
 .td-dark ::placeholder {
     color: var(--text-input-border) !important;
 }
-
+*/
 .twitter-typeahead {
     background-color: inherit !important;
     color: inherit !important;
-    border: solid 1px inherit !important;
+    border: solid 1px currentColor !important;
 }
 .tt-hint {
     background-color: inherit !important;
     color: inherit !important;
 }
-*/
 .pages-form-dark {
     color: var(--panel-heading-text) !important;
 }

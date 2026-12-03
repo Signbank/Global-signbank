@@ -13,19 +13,18 @@ var dark_mode_django = '{{dark_mode}}';
 <style>
 .preview {
     background-color: white !important;
-    height: 40;
+    height: 40px;
     padding: 0 0 0 0 !important;
 }
 .preview-dark {
-    background-color: var(--well-dark) !important;
+    background-color: var(--well-background) !important;
     color: white;
-    height: 40;
+    height: 40px;
     padding: 0 0 0 0 !important;
 }
 select option {
     background-color: inherit;  //'#FFFFFF';
-    ::-webkit-appearance: none;
-    ::-moz-appearance: none;
+    appearance: none;
 }
 
 .hasTooltip:hover .isTooltip {
@@ -37,31 +36,25 @@ select option {
     position: absolute;
     padding: 5px;
     top: 3em;
-    left: 0px;
+    left: 0;
     max-width: 360px;
     min-width: 300px;
     font-size: 12px;
     z-index: 9999;
-    ::-webkit-appearance: none;
-    ::-moz-appearance: none;
+    appearance: none;
 }
 
 .bootstrap-select.btn-group .dropdown-menu li a:hover {
     color: blue !important;
     background-color: inherit !important;  //#ffffff !important;
-    ::-webkit-appearance: none;
-    ::-moz-appearance: none;
+    appearance: none;
 }
 
 .btn-default:hover, .btn-default:focus, .btn-default:active, .btn-default.active, .open .dropdown-toggle.btn-default {
-
-background-color: #2F3E48;
-::-webkit-appearance: none;
-::-moz-appearance: none;
-color:#FFF;
-
-border-color: #31347B;
-
+    background-color: #2F3E48;
+    appearance: none;
+    color:#FFF;
+    border-color: #31347B;
 }
 
 input[type="color"] {
@@ -69,12 +62,11 @@ input[type="color"] {
     height: 4rem;
     padding: 0;
     background-color: inherit !important;  //#ffffff !important;
-    border: solid 1px inherit !important;
+    border: solid 1px currentColor !important;
     border-radius: 0;
     box-shadow: none;
     outline: none;
-    ::-webkit-appearance: none;
-    ::-moz-appearance: none;
+    appearance: none;
 }
 </style>
 <script type="text/javascript" src="{{ STATIC_URL }}js/jquery.jeditable.mini.js"></script>
@@ -87,15 +79,12 @@ input[type="color"] {
 }
 
 .custom-select option {
-    ::-moz-appearance: none;
-    ::-webkit-appearance: none;
     appearance: none;
 }
 
 .custom-select select {
   display: none; /*hide original SELECT element: */
-  ::-moz-appearance: none;
-  ::-webkit-appearance: none;
+  appearance: none;
 }
 
 <!--.select-selected {-->
@@ -113,12 +102,11 @@ input[type="color"] {
  // width: 0;
  // height: 0;
   border: 6px solid transparent;
-  border-color: inherit transparent transparent transparent;
 }
 
 /* Point the arrow upwards when the select box is open (active): */
 .select-selected.select-arrow-active:after {
-  border-color: transparent transparent inherit transparent;
+  border-color: transparent;
   top: 7px;
 }
 
@@ -127,9 +115,8 @@ input[type="color"] {
   color: inherit; //#ffffff;
   background-color: inherit;
   padding: 8px 16px;
-  border: 1px solid transparent;
+  border: 1px solid currentColor;
 //  border-color: transparent transparent rgba(0, 0, 0, 0.1) transparent;
-  border-color: inherit inherit inherit inherit;
   cursor: pointer;
 }
 
@@ -145,18 +132,18 @@ input[type="color"] {
   white-space: nowrap;
   max-width: 400px;
   width: auto;
-  ::-moz-appearance: none;
+  appearance: none;
 }
 
 /* Hide the items when the select box is closed: */
 .select-hide {
   display: none;
-  ::-moz-appearance: none;
+  appearance: none;
 }
 
 .select-items div:hover, .same-as-selected {
   background-color: rgba(0, 0, 0, 0.1);
-  ::-moz-appearance: none;
+  appearance: none;
 }
 </style>
 
@@ -173,7 +160,7 @@ input[type="color"] {
 
 .color-field-choices table
 {
-    border-spacing: 0px;
+    border-spacing: 0;
     background-color: inherit;
     color: inherit;
 }
@@ -193,7 +180,7 @@ input[type="color"] {
 .color-field-choices table td
 {
     position: static; //sticky;
-    top: 0px;
+    top: 0;
     background-color: inherit;
     color: inherit;
     padding: 0 0 0 0 !important;
@@ -204,7 +191,7 @@ input[type="color"] {
 
 .color-field-choices table td.preview th.preview {
     text-align: left;
-    width: 400px important!;
+    width: 400px !important;
     display: table-cell !important;
     height: 40px;
     padding: 0 0 0 0 !important;
@@ -237,7 +224,7 @@ input[type="color"] {
     border: none;
     border-radius: 4px;
     box-shadow: none;
-    ::-webkit-appearance: none;
+    appearance: none;
 }
 .color-form-dark > select {
     background-color: var(--button-default) !important;
@@ -249,7 +236,6 @@ input[type="color"] {
 .actionButton {
     padding: 4px 8px;
     border: 1px solid Grey;
-    border-color: Grey;
     border-radius: 8px;
     text-align: center;
     color: Black;
@@ -261,7 +247,7 @@ input[type="color"] {
 }
 .actionButton:active:focus {
     text-decoration: none;
-    background-color: none;
+    background-color: transparent;
     outline: none;
 }
 </style>

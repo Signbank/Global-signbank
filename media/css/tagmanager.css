@@ -16,8 +16,6 @@
   padding: 4px;
   text-decoration: none;
   transition: border 0.2s linear 0s, box-shadow 0.2s linear 0s;
-  -moz-transition: border 0.2s linear 0s, box-shadow 0.2s linear 0s;
-  -webkit-transition: border 0.2s linear 0s, box-shadow 0.2s linear 0s;
   vertical-align: middle;
 }
 .tm-tag .tm-tag-remove {
@@ -73,7 +71,7 @@
 .tm-tag.tm-tag-mini {
   font-size: 9.75px;
   border-radius: 2px;
-  padding: 0px 2px;
+  padding: 0 2px;
 }
 .tm-tag.tm-tag-plain {
   color: #333333;

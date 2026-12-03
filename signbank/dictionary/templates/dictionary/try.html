@@ -17,7 +17,7 @@
     var url = '{{PREFIX_URL}}';
     var language_code = '{{LANGUAGE_CODE}}';
 
-    var edit_post_url = '{% url 'dictionary:update_gloss' gloss.id %}';
+    var edit_post_url = "{% url 'dictionary:update_gloss' gloss.id %}";
 
     var gloss_dataset_id = {{ gloss.lemma.dataset.id}};
     var gloss_default_language_code = '{{gloss.lemma.dataset.default_language.language_code_2char}}';
@@ -48,7 +48,7 @@
 <style>
 .preview {
     background-color: white !important;
-    height: 40;
+    height: 40px;
     width: auto;
     position: relative;
     padding: 0 0 0 0 !important;
@@ -56,19 +56,17 @@
 
 select option {
     background-color: white;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
 }
 
 .bootstrap-select.btn-group .dropdown-menu li a:hover {
     color: blue !important;
     background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
 }
 
 .dropdown-menu {
-    display: visible !important;
+    display: block !important;
     z-index: 5;
     box-shadow: 0 10px 10px #333;
 }
@@ -81,8 +79,7 @@ select option {
 .bootstrap-select {
     color: black !important;
     background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
 }
 
 .button-to-appear-in-edit-mode {
