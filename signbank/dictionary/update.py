@@ -1360,6 +1360,10 @@ def update_gloss(request, glossid):
 
     gloss = get_object_or_404(Gloss, id=glossid, archived=False)
 
+    user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
+    if not gloss.lemma or gloss.lemma.dataset not in user_change_datasets:
+        return HttpResponseForbidden('Gloss Update Not Allowed')
+
     field = request.POST.get('id', '')
     value = request.POST.get('value', '')
     original_value = ''  # will in most cases be set later, but can't be empty in case it is not set
