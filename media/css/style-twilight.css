@@ -1384,7 +1384,7 @@ span ::placeholder {
 .twitter-typeahead {
     background-color: inherit !important;
     color: inherit !important;
-    border: solid 1px currentColor !important;
+    border: solid 1px inherit !important;
 }
 .tt-hint {
     background-color: inherit !important;

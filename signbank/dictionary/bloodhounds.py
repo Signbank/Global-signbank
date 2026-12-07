@@ -20,14 +20,13 @@ def fieldchoice_ajax_complete(request, field, prefix):
     """Return a list of field choices matching the search term"""
     dark_mode = False
     if 'dark_mode' in request.session.keys():
-        dark_mode = request.session['dark_mode']
-
+        dark_mode = request.session['dark_mode'] == 'True'
     qs = FieldChoice.objects.filter(field__iexact=field).distinct().order_by('name')
     qs = qs.filter(name__istartswith=prefix)
 
     result = []
     for f in qs:
-        if f.field_color in ['ffffff', '#ffffff'] and dark_mode:
+        if dark_mode and f.field_color in ['ffffff', '#ffffff']:
             result += [{'name': f'{f.name}', 'machine_value': f.machine_value,
                         'color': '#000000'}]
         else:
@@ -42,13 +41,13 @@ def domhndsh_ajax_complete(request, prefix):
     as a JSON structure suitable for typeahead."""
     dark_mode = False
     if 'dark_mode' in request.session.keys():
-        dark_mode = request.session['dark_mode']
+        dark_mode = request.session['dark_mode'] == 'True'
 
     qs = Handshape.objects.filter(name__istartswith=prefix).order_by('name')
 
     result = []
     for g in qs:
-        if g.field_color in ['ffffff', '#ffffff'] and dark_mode:
+        if dark_mode and g.field_color in ['ffffff', '#ffffff']:
             result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
                         'color': '#000000'}]
         else:
@@ -64,13 +63,13 @@ def subhndsh_ajax_complete(request, prefix):
     as a JSON structure suitable for typeahead."""
     dark_mode = False
     if 'dark_mode' in request.session.keys():
-        dark_mode = request.session['dark_mode']
+        dark_mode = request.session['dark_mode'] == 'True'
 
     qs = Handshape.objects.filter(name__istartswith=prefix).order_by('name')
 
     result = []
     for g in qs:
-        if g.field_color in ['ffffff', '#ffffff'] and dark_mode:
+        if dark_mode and g.field_color in ['ffffff', '#ffffff']:
             result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
                         'color': '#000000'}]
         else:
