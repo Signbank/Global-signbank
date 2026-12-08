@@ -1,4 +1,5 @@
 import os.path
+import shutil
 import csv
 import json
 import re
@@ -6,6 +7,7 @@ import mimetypes
 import datetime as DT
 from datetime import timedelta
 
+from django.core.files.base import File
 from django.views.generic.list import ListView
 from django.views.generic.detail import DetailView
 from django.core.paginator import Paginator
@@ -27,7 +29,6 @@ from django.db.transaction import atomic
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.sites.models import Site
-from django.template.loader import render_to_string
 from django.contrib.auth.models import User, Group
 from django.utils.safestring import mark_safe
 from django.utils.timezone import get_current_timezone
@@ -52,18 +53,22 @@ from signbank.settings.server_specific import (URL, PREFIX_URL, LANGUAGE_CODE, L
                                                MORPHEME_CHOICE_FIELDS, MORPHEME_DISPLAY_FIELDS, SEARCH_BY,
                                                MINIMAL_PAIRS_SEARCH_FIELDS,
                                                PUBLIC_PHONOLOGY_FIELDS, PUBLIC_SEMANTICS_FIELDS, PUBLIC_MAIN_FIELDS,
-                                               DEBUG_SENSES, DEBUG_EMAILS_ON, SEPARATE_ENGLISH_IDGLOSS_FIELD)
+                                               DEBUG_SENSES, DEBUG_EMAILS_ON, SEPARATE_ENGLISH_IDGLOSS_FIELD, TMP_DIR)
 from signbank.video.forms import VideoUploadForObjectForm
-from signbank.video.convertvideo import get_folder_name
+from signbank.video.convertvideo import get_folder_name, extension_on_filename, detect_video_file_extension
+from signbank.video.models import (GlossVideo, find_dangling_video_files, delete_glossvideo_objects_and_files,
+                                   renumber_backup_videos, remove_backup_videos, remove_duplicate_videos,
+                                   weedout_duplicate_backup_videos, flipped_backup_filename)
+from signbank.communication.models import generate_communication
 from signbank.dictionary.models import (Dataset, UserProfile, AffiliatedUser, AffiliatedGloss,
-                                        Language, Dialect, Gloss, Morpheme, GlossSense, Sense,
-                                        Corpus, Speaker, Document, GlossFrequency,
+                                        Language, Dialect, Gloss, Morpheme, GlossSense, Sense, GLOSS_FIELDS_UPDATES, PHONOLOGY_FIELDS_UPDATES,
+                                        Corpus, Speaker, Document, GlossFrequency, get_default_annotationidglosstranslation,
                                         LemmaIdgloss, LemmaIdglossTranslation, AnnotationIdglossTranslation, Translation,
                                         AnnotatedGloss, AnnotatedSentence, AnnotatedSentenceTranslation, Handshape,
                                         SenseTranslation, SearchHistory, SemanticField,
                                         DerivationHistory, BlendMorphology, MorphologyDefinition, SimultaneousMorphologyDefinition,
                                         FieldChoice, FieldChoiceForeignKey, get_default_language_id, fieldname_to_kind,
-                                        CATEGORY_MODELS_MAPPING, ExampleSentence)
+                                        CATEGORY_MODELS_MAPPING, ExampleSentence, PhonologicalVariation)
 from signbank.dictionary.translate_choice_list import (machine_value_to_translated_human_value,
                                                        choicelist_queryset_to_translated_dict,
                                                        choicelist_queryset_to_machine_value_dict,
@@ -76,16 +81,18 @@ from signbank.dictionary.forms import (AnnotatedSentenceSearchForm, GlossSearchF
                                        FocusGlossSearchForm, HandshapeSearchForm, KeyMappingSearchForm, RecentGlossSearchForm,
                                        AnnotatedGlossForm, TagUpdateForm, AffiliationUpdateForm, DatasetUpdateForm,
                                        ImageUploadForGlossForm, ImageUploadForHandshapeForm, EAFFilesForm,
-                                       LemmaCreateForm, LemmaUpdateForm, set_up_lemma_language_fields, MorphemeCreateForm, OtherMediaForm, RelationForm,
-                                       GlossMorphologyForm, GlossBlendForm, DefinitionForm, GlossMorphemeForm,
-                                       SemanticFieldTranslationForm, ZippedVideosForm,
+                                       LemmaCreateForm, LemmaUpdateForm, set_up_lemma_language_fields, MorphemeCreateForm,
+                                       OtherMediaForm, RelationForm, SemanticsForm, PhonologyForm, GlossForm, PublicationForm,
+                                       GlossMorphologyForm, GlossBlendForm, DefinitionForm, NotesForm, GlossMorphemeForm,
+                                       SemanticFieldTranslationForm, ZippedVideosForm, SearchGlossIds, ProvenanceForm,
                                        check_language_fields, check_multilingual_fields, SentenceForm,
+                                       GlossForeignRelationForm, OtherMediaUpdateForm,
                                        check_language_fields_annotatedsentence, GlossProvenanceForm, check_sortOrder_handshapes)
 from signbank.tools import (write_ecv_file_for_dataset, find_duplicate_lemmas,
                             construct_scrollbar, get_dataset_languages, get_datasets_with_public_glosses,
                             searchform_panels, map_search_results_to_gloss_list,
-                            get_interface_language_and_default_language_codes, get_default_annotationidglosstranslation,
-                            get_page_parameters_for_listview, filter_page_values)
+                            get_interface_language_and_default_language_codes,
+                            get_page_parameters_for_listview, filter_page_values, add_gloss_update_to_revision_history,)
 from signbank.csv_interface import (csv_gloss_to_row, csv_header_row_glosslist, csv_header_row_morphemelist,
                                     csv_morpheme_to_row, csv_header_row_handshapelist, csv_handshape_to_row,
                                     csv_header_row_lemmalist, csv_lemma_to_row,
@@ -102,7 +109,7 @@ from signbank.query_parameters import (convert_query_parameters_to_filter, prett
                                        queryset_glosssense_from_get, query_parameters_from_get,
                                        queryset_sentences_from_get, query_parameters_toggle_fields,
                                        queryset_annotatedgloss_from_get, convert_query_parameters_to_annotatedgloss_filter,
-                                       coerce_values_to_numbers, filter_values_on_domain)
+                                       coerce_values_to_numbers, filter_values_on_domain, parse_gloss_ids_from_value)
 from signbank.search_history import (available_query_parameters_in_search_history, languages_in_query, display_parameters,
     get_query_parameters, save_query_parameters, fieldnames_from_query_parameters)
 from signbank.frequency import (import_corpus_speakers, configure_corpus_documents_for_dataset, update_corpus_counts,
@@ -124,13 +131,19 @@ from signbank.dictionary.context_data_gloss import (get_other_relations, get_ann
                                                     get_sequential_morphology,
                                                     get_annotation_idgloss_per_language_dict, get_notes_groupedby_role,
                                                     get_provenance_groupedby_method,
-                                                    get_phonology_list_kinds, get_human_value_for_field_value)
+                                                    get_phonology_list_kinds, get_human_value_for_field_value,
+                                                    get_relations_groupedby_role, get_relations_dict, relations_target_gloss_lookup)
 from signbank.dictionary.related_objects import (morpheme_is_related_to, gloss_is_related_to,
                                                  okay_to_move_gloss, same_translation_languages, okay_to_move_glosses,
                                                  transitive_related_objects)
 from signbank.manage_videos import listing_uploaded_videos
 from signbank.zip_interface import uploaded_zip_archives
 from signbank.relation_tools import ensure_synonym_transitivity
+from signbank.dataset_operations import (get_primary_videos_for_gloss, get_perspective_videos_for_gloss,
+                                         get_nme_videos_for_gloss, get_wrong_videos_for_gloss,
+                                         get_backup_videos_for_gloss)
+from signbank.dictionary.display_functions import show_fields_rows
+from signbank.dictionary.phonology_functions import phonological_variations_matrix, display_phonology_matrix
 
 
 def order_annotatedsentence_queryset_by_sort_order(get, qs, queryset_language_codes):
@@ -588,6 +601,8 @@ class GlossListView(ListView):
 
         context = get_context_data_for_gloss_search_form(self.request, self, self.search_form, self.kwargs, context)
 
+        context['search_form_gloss_ids'] = SearchGlossIds()
+
         # it is necessary to sort the object list by lemma_id in order for all glosses with the same lemma to be grouped
         # correctly in the template
         list_of_object_ids = [g.id for g in self.object_list]
@@ -742,14 +757,8 @@ class GlossListView(ListView):
         if not self.request.user.has_perm('dictionary.export_csv'):
             raise PermissionDenied
 
-        fieldnames = FIELDS['main'] + FIELDS['phonology'] + FIELDS['semantics'] + FIELDS['frequency'] + ['inWeb', 'isNew']
-        fields = [Gloss.get_field(fname) for fname in fieldnames if fname in Gloss.get_field_names()]
-
         selected_datasets = get_selected_datasets(self.request)
         dataset_languages = get_dataset_languages(selected_datasets)
-
-        header = csv_header_row_glosslist(dataset_languages)
-        csv_rows = [header]
 
         if self.object_list:
             query_set = self.object_list
@@ -759,8 +768,19 @@ class GlossListView(ListView):
         if isinstance(query_set, QuerySet):
             query_set = list(query_set)
 
+        extended = False if len(query_set) > 100 else True
+
+        if extended:
+            fieldnames = FIELDS['phonology'] + FIELDS['semantics'] + FIELDS['frequency'] + FIELDS['main'] + ['inWeb', 'isNew']
+        else:
+            fieldnames = FIELDS['phonology']
+        fields = [Gloss.get_field(fname) for fname in fieldnames if fname in Gloss.get_field_names()]
+
+        header = csv_header_row_glosslist(dataset_languages, extended)
+        csv_rows = [header]
+
         for gloss in query_set:
-            safe_row = csv_gloss_to_row(gloss, dataset_languages, fields)
+            safe_row = csv_gloss_to_row(gloss, dataset_languages, fields, extended)
             csv_rows.append(safe_row)
 
         # this is based on an example in the Django 4.2 documentation
@@ -784,6 +804,12 @@ class GlossListView(ListView):
         setattr(self.request, 'web_search', self.web_search)
 
         self.public = not self.request.user.is_authenticated
+
+        # erase the variables used to pass RelationRole query parameters to the ajax row generation routines
+        if 'query_fields_parameters' in self.request.session.keys():
+            self.request.session['query_fields_parameters'] = []
+        if 'query_fields_parameters' in self.request.GET.keys():
+            self.request.GET['query_fields_parameters'] = []
 
         if self.show_all:
             self.query_parameters = dict()
@@ -840,6 +866,10 @@ class GlossListView(ListView):
                 else:
                     qs = Gloss.objects.all().filter(lemma__dataset__in=selected_datasets,
                                                     archived__exact=False)
+            if 'glossids' in self.request.GET and self.request.GET['glossids']:
+                # an XSS attempt in the field results in an empty list and no results are shown
+                glossids = parse_gloss_ids_from_value(self.request.GET['glossids'])
+                qs = qs.filter(id__in=glossids)
         elif self.query_parameters and 'query' in self.request.GET:
             if self.search_type == 'sign_or_morpheme':
                 qs = Gloss.objects.all().prefetch_related('lemma').filter(lemma__dataset__in=selected_datasets,
@@ -858,6 +888,8 @@ class GlossListView(ListView):
 
             sorted_qs = order_queryset_by_sort_order(self.request.GET, qs, self.queryset_language_codes)
             self.page_get_parameters = get_page_parameters_for_listview(self.search_form, get, self.query_parameters)
+            if not self.request.user.is_authenticated or not self.request.user.has_perm('dictionary.search_gloss'):
+                return sorted_qs.filter(inWeb__exact=True)
             return sorted_qs
 
         # No filters or 'show_all' specified? show nothing
@@ -981,6 +1013,8 @@ class SenseListView(ListView):
         context = get_context_data_for_gloss_search_form(self.request, self, self.search_form, self.kwargs,
                                                          context, self.sentence_search_form)
 
+        context['search_form_gloss_ids'] = SearchGlossIds()
+
         context['sensecount'] = Sense.objects.filter(glosssense__gloss__lemma__dataset__in=context['selected_datasets']).count()
 
         context['page_number'] = context['page_obj'].number
@@ -1081,6 +1115,10 @@ class SenseListView(ListView):
         if len(get) > 0 and 'query' not in self.request.GET:
             qs = GlossSense.objects.filter(gloss__lemma__dataset__in=selected_datasets,
                                            gloss__archived__exact=False)
+            if 'glossids' in self.request.GET and self.request.GET['glossids']:
+                # an XSS attempt in the field results in an empty list and no results are shown
+                glossids = parse_gloss_ids_from_value(self.request.GET['glossids'])
+                qs = qs.filter(gloss__id__in=glossids)
             qs = qs.order_by('gloss__id', 'order')
 
         elif self.query_parameters and 'query' in self.request.GET:
@@ -1141,6 +1179,7 @@ class GlossDetailView(DetailView):
     query_parameters = dict()
     dark_mode = False
     public = False
+    use_lookaheads = 'lookaheads'
 
     def get_template_names(self):
         if not self.request.user.is_authenticated:
@@ -1212,8 +1251,8 @@ class GlossDetailView(DetailView):
             # somehow this gets mis-matched
             reorder_senses(self.object)
 
-        # make sure synonym objects are also related to this gloss
-        ensure_synonym_transitivity(self.object)
+        # make sure synonym objects are also related to this gloss (applies to legacy data)
+        lazily_created_transitive_relations = ensure_synonym_transitivity(self.object)
 
         context = self.get_context_data(object=self.object)
         return self.render_to_response(context)
@@ -1265,6 +1304,8 @@ class GlossDetailView(DetailView):
 
         context['otherrelations'] = get_other_relations(gloss)
 
+        context['foreignrelations'] = gloss.relationtoforeignsign_set.all()
+
         context['annotated_sentences'] = get_annotated_sentences(gloss)
 
         context['nme_video_descriptions'] = get_nme_video_descriptions(gloss)
@@ -1296,9 +1337,8 @@ class GlossDetailView(DetailView):
 
         context['simultaneous_morphology'] = get_simultaneous_morphology(gloss, interface_language)
         context['simultaneous_morphology_display'] = [(sm[0].morpheme.pk, sm[1]) for sm in context['simultaneous_morphology']]
-
-        context['morphdefs'] = get_sequential_morphology(gloss, interface_language)
-        context['sequential_morphology_display'] = [(md[0].morpheme.pk, md[2]) for md in context['morphdefs']]
+        context['sequential_morphology'] = get_sequential_morphology(gloss, interface_language)
+        context['sequential_morphology_display'] = [(md[0].morpheme.pk, md[2]) for md in context['sequential_morphology']]
 
         blend_morphology = []
         for ble_morph in gloss.blend_morphology.filter(parent_gloss__archived__exact=False,
@@ -1369,7 +1409,7 @@ class GlossDetailView(DetailView):
 
             return context
 
-        phonology_matrix = context['gloss'].phonology_matrix_homonymns(use_machine_value=True)
+        phonology_matrix = context['gloss'].phonology_matrix(use_machine_value=True)
         phonology_focus = [field for field in phonology_matrix.keys()
                            if phonology_matrix[field] is not None
                            and phonology_matrix[field] not in ['Neutral',  '0', '1', 'False']]
@@ -1394,6 +1434,16 @@ class GlossDetailView(DetailView):
         query_parameters_values_mapping = pretty_print_query_values(dataset_languages, self.query_parameters)
         context['query_parameters_mapping'] = query_parameters_mapping
         context['query_parameters_values_mapping'] = query_parameters_values_mapping
+
+        if 'use_lookaheads' in self.request.session.keys() and self.request.session['use_lookaheads'] in ['lists', 'lookaheads']:
+            self.use_lookaheads = self.request.session['use_lookaheads']
+
+        context['use_lookaheads'] = self.use_lookaheads
+
+        context['glossform'] = GlossForm(gloss=context['gloss'], use_lookaheads=context['use_lookaheads'])
+        context['phonologyform'] = PhonologyForm(object=context['gloss'], use_lookaheads=context['use_lookaheads'])
+        context['semanticsform'] = SemanticsForm(gloss=context['gloss'], use_lookaheads=context['use_lookaheads'])
+        context['publicationform'] = PublicationForm(gloss=context['gloss'])
 
         context['tagform'] = TagUpdateForm()
         context['affiliationform'] = AffiliationUpdateForm()
@@ -1428,42 +1478,32 @@ class GlossDetailView(DetailView):
         self.last_used_dataset = dataset_of_requested_gloss.acronym
 
         self.request.session['last_used_dataset'] = self.last_used_dataset
+        self.request.session['use_lookaheads'] = self.use_lookaheads
 
-        context['gloss_phonology'] = FIELDS['phonology']
-        context['phonology_list_kinds'] = get_phonology_list_kinds()
+        # these Gloss model fields are used by the javascript code to process push data for edits
+        context['gloss_update_fields'] =  GLOSS_FIELDS_UPDATES
+        context['gloss_phonology'] = PHONOLOGY_FIELDS_UPDATES
+        context['gloss_variations'] = PhonologicalVariation.objects.filter(gloss=gloss).order_by('variation')
+        context['phonological_variations_ids'] = [str(gloss_variation.pk) for gloss_variation in context['gloss_variations']]
+        variation_forms = dict()
+        for gloss_variation in context['gloss_variations']:
+            variation_forms[gloss_variation.pk] = PhonologyForm(object=gloss_variation, use_lookaheads=context['use_lookaheads'])
+        context['variation_forms'] = variation_forms
 
-        context['publication_fields'] = []
-        # field excludeFromEcv is added here in order to show it in Gloss Edit
-        for p_field in FIELDS['publication'] + ['excludeFromEcv']:
-            context['publication_fields'].append([getattr(gl,p_field), p_field, labels[p_field], 'check'])
-        context['release_information'] = [getattr(gl,'release_information'), 'release_information', labels['release_information']]
+        context['show_field_row'] = show_fields_rows(gloss)
+        context['language_2chars'] = [language.language_code_2char for language in dataset_languages]
+
+        context['selected_semFields'] = [{"name": semfield.name, "machine_value": semfield.machine_value}
+                                         for semfield in gloss.semField.all()]
+        context['selected_derivHists'] = [{"name": derivhist.name, "machine_value": derivhist.machine_value}
+                                          for derivhist in gloss.derivHist.all()]
+        context['selected_dialects'] = [{"name": f'{dialect.signlanguage.name}/{dialect.name}', "machine_value": dialect.pk}
+                                        for dialect in gloss.dialect.all()]
 
         # do not lazy evaluate these; evaluate before putting in context variables
         static_choice_lists, static_choice_list_colors = get_static_choice_lists_per_field()
         context['static_choice_lists'] = static_choice_lists
         context['static_choice_list_colors'] = static_choice_list_colors
-
-        # Translate the machine values to human values in the correct language, and save the choice lists along the way
-        for topic in ['main', 'phonology', 'semantics']:
-            context[topic+'_fields'] = []
-            for field in FIELDS[topic]:
-                # these do not appear in the phonology querying list
-                if field in HANDSHAPE_ETYMOLOGY_FIELDS + HANDEDNESS_ARTICULATION_FIELDS:
-                    continue
-
-                if field in ['semField', 'derivHist']:
-                    # these are many to many fields and not in the gloss table of the database
-                    # they are not fields of Gloss
-                    continue
-
-                # Get the human value in the language we are using
-                field_value = getattr(gl, field)
-                if isinstance(field_value, FieldChoice) or isinstance(field_value, Handshape):
-                    human_value = field_value.name if field_value else field_value
-                else:
-                    human_value = get_human_value_for_field_value(field_value)
-
-                context[topic+'_fields'].append([human_value, field, labels[field], fieldname_to_kind(field)])
 
         (homonyms_of_this_gloss, homonyms_not_saved, saved_but_not_homonyms) = gl.homonyms()
         homonyms_different_phonology = []
@@ -1487,8 +1527,8 @@ class GlossDetailView(DetailView):
         context['homonyms_different_phonology'] = homonyms_different_phonology
 
         homonyms_but_not_saved = []
-        if homonyms_but_not_saved:
-            for homonym in homonyms_not_saved:
+        if homonyms_of_this_gloss:
+            for homonym in homonyms_of_this_gloss:
                 homo_trans = {}
                 if homonym.dataset:
                     for language in homonym.dataset.translation_languages.all():
@@ -1506,9 +1546,27 @@ class GlossDetailView(DetailView):
 
         context['homonyms_but_not_saved'] = homonyms_but_not_saved
 
+        foreignrelations_forms = dict()
+        for foreignrelation in context['foreignrelations']:
+            foreignrelations_forms[foreignrelation.pk] = GlossForeignRelationForm(foreignrelation=foreignrelation)
+        context['foreignrelations_forms'] = foreignrelations_forms
+
         context['notes_groupedby_role'] = get_notes_groupedby_role(gloss)
+
+        notes = gloss.definition_set.all().order_by('count')
+        notes_forms = dict()
+        for note in notes:
+            notes_forms[note.pk] = NotesForm(note=note)
+        context['notes_forms'] = notes_forms
+
         context['provenance_groupedby_method'] = get_provenance_groupedby_method(gloss)
         context['use_provenance'] = dataset_of_requested_gloss.use_provenance
+
+        provenance_entries = gloss.glossprovenance_set.all().order_by('method')
+        provenance_forms = dict()
+        for provenance in provenance_entries:
+            provenance_forms[provenance.pk] = ProvenanceForm(provenance=provenance)
+        context['provenance_forms'] = provenance_forms
 
         # Gather the OtherMedia
         context['prominent_media_type'] = gl.lemma.dataset.prominent_media  # this can be None
@@ -1535,9 +1593,16 @@ class GlossDetailView(DetailView):
 
             if other_media.type is not None and gl.lemma.dataset.prominent_media is not None:
                 if other_media.type.machine_value == gl.lemma.dataset.prominent_media.machine_value:
-                    context['prominent_media'].append((media_okay, other_media.pk, path, file_type, other_media_filename, other_media.description))
+                    context['prominent_media'].append((media_okay, other_media.pk, path, file_type,
+                                                       other_media_filename,
+                                                       other_media.description if other_media.description else ''))
 
         context['other_media_field_choices'] = json.dumps(context['other_media_field_choices'])
+
+        other_media_forms = dict()
+        for other_media in gl.othermedia_set.all():
+            other_media_forms[other_media.pk] = OtherMediaUpdateForm(othermedia=other_media)
+        context['other_media_forms'] = other_media_forms
 
         context['separate_english_idgloss_field'] = SEPARATE_ENGLISH_IDGLOSS_FIELD
 
@@ -1594,6 +1659,13 @@ class GlossDetailView(DetailView):
         return context
 
     def post(self, request, *args, **kwargs):
+        if 'use_lookaheads' in request.POST:
+            self.use_lookaheads = self.request.POST.get('use_lookaheads')
+            glossid = self.request.POST.get('glossid')
+            request.session['use_lookaheads'] = self.use_lookaheads
+            request.session.modified = True
+            return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
+
         if request.method != "POST" or not request.POST or request.POST.get('use_default_query_parameters') != 'default_parameters':
             return redirect(PREFIX_URL + '/dictionary/gloss/' + str(kwargs['pk']))
         # set up gloss details default parameters here
@@ -1788,6 +1860,9 @@ class GlossVideosView(DetailView):
         context['active_id'] = gl.id
         labels = gl.field_labels()
 
+        # phonological variations
+        context['gloss_variations'] = PhonologicalVariation.objects.filter(gloss=gl).order_by('variation')
+
         # Gather the OtherMedia
         context['other_media'] = []
         context['other_media_field_choices'] = {}
@@ -1806,6 +1881,13 @@ class GlossVideosView(DetailView):
                 'other-media-type_' + str(other_media.pk)] = choicelist_queryset_to_translated_dict(other_media_type_choice_list)
 
         context['senses'] = gl.senses.all().order_by('glosssense')
+
+        context['primary_videos'] = get_primary_videos_for_gloss(gl, string_result=False, include_subclasses=False)
+        context['perspective_videos'] = get_perspective_videos_for_gloss(gl, string_result=False)
+        context['nme_videos'] = get_nme_videos_for_gloss(gl, string_result=False)
+        context['wrongly_named_videos'] = get_wrong_videos_for_gloss(gl, string_result=False)
+        context['backup_videos'] = get_backup_videos_for_gloss(gl, string_result=False)
+        context['dangling_video_files'] = find_dangling_video_files(gl)
 
         # the lemma field is non-empty because it's caught in the get method
         dataset_of_requested_gloss = gl.lemma.dataset
@@ -1826,6 +1908,60 @@ class GlossVideosView(DetailView):
         context['USE_REGULAR_EXPRESSIONS'] = USE_REGULAR_EXPRESSIONS
 
         return context
+
+    def render_to_response(self, context, **response_kwargs):
+        if self.request.GET.get('operation') == 'Renumber':
+            return self.renumber_backups(context)
+        elif self.request.GET.get('operation') == 'Backups':
+            return self.remove_backups(context)
+        elif self.request.GET.get('operation') == 'Obsolete':
+            return self.remove_obsolete(context)
+        elif self.request.GET.get('operation') == 'Duplicates':
+            return self.remove_duplicates(context)
+        elif self.request.GET.get('operation') == 'Weedout':
+            return self.weedout_duplicates(context)
+        else:
+            return super(GlossVideosView, self).render_to_response(context, **response_kwargs)
+
+    def renumber_backups(self, context):
+        gloss = context['gloss']
+        if (self.request.user.has_perm('dictionary.change_gloss')
+                and gloss.lemma.dataset in get_objects_for_user(self.request.user, ['change_dataset'], Dataset,
+                                                                any_perm=True)):
+            renumber_backup_videos(gloss)
+        return HttpResponseRedirect(PREFIX_URL + '/dictionary/gloss/'+str(gloss.id)+'/glossvideos')
+
+    def remove_backups(self, context):
+        gloss = context['gloss']
+        if (self.request.user.has_perm('dictionary.change_gloss')
+                and gloss.lemma.dataset in get_objects_for_user(self.request.user, ['change_dataset'], Dataset,
+                                                                any_perm=True)):
+            remove_backup_videos(gloss)
+        return HttpResponseRedirect(PREFIX_URL + '/dictionary/gloss/'+str(gloss.id)+'/glossvideos')
+
+    def remove_obsolete(self, context):
+        gloss = context['gloss']
+        if (self.request.user.has_perm('dictionary.change_gloss')
+                and gloss.lemma.dataset in get_objects_for_user(self.request.user, ['change_dataset'], Dataset,
+                                                                any_perm=True)):
+            delete_glossvideo_objects_and_files(gloss)
+        return HttpResponseRedirect(PREFIX_URL + '/dictionary/gloss/'+str(gloss.id)+'/glossvideos')
+
+    def remove_duplicates(self, context):
+        gloss = context['gloss']
+        if (self.request.user.has_perm('dictionary.change_gloss')
+                and gloss.lemma.dataset in get_objects_for_user(self.request.user, ['change_dataset'], Dataset,
+                                                                any_perm=True)):
+            remove_duplicate_videos(gloss)
+        return HttpResponseRedirect(PREFIX_URL + '/dictionary/gloss/'+str(gloss.id)+'/glossvideos')
+
+    def weedout_duplicates(self, context):
+        gloss = context['gloss']
+        if (self.request.user.has_perm('dictionary.change_gloss')
+                and gloss.lemma.dataset in get_objects_for_user(self.request.user, ['change_dataset'], Dataset,
+                                                                any_perm=True)):
+            weedout_duplicate_backup_videos(gloss)
+        return HttpResponseRedirect(PREFIX_URL + '/dictionary/gloss/'+str(gloss.id)+'/glossvideos')
 
 
 class GlossRelationsDetailView(DetailView):
@@ -1921,29 +2057,17 @@ class GlossRelationsDetailView(DetailView):
 
         context['glosses_in_lemma_group'] = glosses_in_lemma_group
 
-        otherrelations = []
-
-        if gl.relation_sources:
-            for oth_rel in gl.relation_sources.all().filter(target__archived__exact=False,
-                                                            source__archived__exact=False):
-                if oth_rel.source.id == oth_rel.target.id:
-                    print('circular relation found: ', gl, ' (', str(gl.id), ') ', oth_rel, oth_rel.role)
-                    continue
-                # This display is set to the default language for the dataset of this gloss
-                target_display = oth_rel.target.annotation_idgloss(oth_rel.target.lemma.dataset.default_language.language_code_2char)
-                otherrelations.append((oth_rel, senses_per_language(oth_rel.target), target_display))
-
-        context['otherrelations'] = otherrelations
+        relations_dict = get_relations_dict(gl)
+        context['relations_dict'] = relations_dict
+        target_lookup = relations_target_gloss_lookup(gl)
+        context['target_lookup_dict'] = target_lookup
 
         pattern_variant_glosses = gl.pattern_variants()
         # the pattern_variants method result includes the gloss itself
         pattern_variants = [v for v in pattern_variant_glosses if not v.id == gl.id]
-        other_variants = gl.has_variants()
 
-        all_variants = pattern_variants + [ov for ov in other_variants if ov not in pattern_variants]
-        has_variants = all_variants
         variants = []
-        for gl_var in has_variants:
+        for gl_var in pattern_variants:
             # This display is set to the default language for the dataset of the variant
             gl_var_display = gl_var.annotation_idgloss(gl_var.lemma.dataset.default_language.language_code_2char)
             variants.append((gl_var, senses_per_language(gl_var), gl_var_display))
@@ -2099,7 +2223,7 @@ class MorphemeListView(ListView):
         self.request.session['search_type'] = self.search_type
 
         context['default_dataset_lang'] = dataset_languages.first().language_code_2char if dataset_languages else LANGUAGE_CODE
-        context['add_morpheme_form'] = MorphemeCreateForm(self.request.GET, languages=dataset_languages, user=self.request.user, last_used_dataset=self.last_used_dataset)
+        # context['add_morpheme_form'] = MorphemeCreateForm(self.request.GET, languages=dataset_languages, user=self.request.user, last_used_dataset=self.last_used_dataset)
 
         context['input_names_fields_and_labels'] = {}
 
@@ -2952,11 +3076,11 @@ class QueryListView(ListView):
 
         return object_list
 
-    def render_to_response(self, context):
+    def render_to_response(self, context, **response_kwargs):
         if self.request.GET.get('save_query') == 'Save':
             return self.render_to_save_query(context)
         else:
-            return super(QueryListView, self).render_to_response(context)
+            return super(QueryListView, self).render_to_response(context, **response_kwargs)
 
     def render_to_save_query(self, context):
         query_parameters = context['query_parameters']
@@ -3036,7 +3160,7 @@ class SearchHistoryView(ListView):
 
         return qs
 
-    def render_to_response(self, context):
+    def render_to_response(self, context, **response_kwargs):
         if self.request.GET.get('run_query') == 'Run':
             queryid = self.request.GET.get('queryid')
             languages = languages_in_query(queryid)
@@ -3052,7 +3176,7 @@ class SearchHistoryView(ListView):
 
             return self.render_to_run_query(context, queryid)
         else:
-            return super(SearchHistoryView, self).render_to_response(context)
+            return super(SearchHistoryView, self).render_to_response(context, **response_kwargs)
 
     def render_to_run_query(self, context, queryid):
         query = get_object_or_404(SearchHistory, id=queryid)
@@ -3828,13 +3952,13 @@ class DatasetListView(ListView):
             return ['dictionary/admin_dataset_select_list.html']
         return ['dictionary/admin_dataset_list.html']
 
-    def render_to_response(self, context):
+    def render_to_response(self, context, **response_kwargs):
         if self.request.GET.get('export_ecv') == 'ECV':
             return self.render_to_ecv_export_response(context)
         elif self.request.GET.get('request_view_access') == 'VIEW':
             return self.render_to_request_response(context)
         else:
-            return super(DatasetListView, self).render_to_response(context)
+            return super(DatasetListView, self).render_to_response(context, **response_kwargs)
 
     def render_to_request_response(self, context):
 
@@ -3901,20 +4025,15 @@ class DatasetListView(ListView):
 
             # send email to the dataset manager
             current_site = Site.objects.get_current()
-            
+
+            mail_template_context = {'user': self.request.user,
+                                     'dataset': dataset_object.name,
+                                     'motivation': motivation,
+                                     'site': current_site}
+
             # send email to notify dataset managers that user was GIVEN access
             if may_request_dataset:
-                subject = render_to_string('registration/dataset_to_owner_existing_user_given_access_subject.txt',
-                                           context={'dataset': dataset_object.name,
-                                                    'site': current_site})
-                # Email subject *must not* contain newlines
-                subject = ''.join(subject.splitlines())
-
-                message = render_to_string('registration/dataset_to_owner_existing_user_given_access.txt',
-                                           context={'user': self.request.user,
-                                                    'dataset': dataset_object.name,
-                                                    'motivation': motivation,
-                                                    'site': current_site})
+                subject, message = generate_communication('dataset_to_owner_existing_user_given_access', mail_template_context)
 
                 # for debug purposes on local machine
                 if DEBUG_EMAILS_ON:
@@ -3923,22 +4042,12 @@ class DatasetListView(ListView):
                     print('owner of dataset: ', owner.username, ' with email: ', owner.email)
                     print('user email: ', self.request.user.email)
                     print('Settings: ', DEFAULT_FROM_EMAIL)
+                else:
+                    send_mail(subject, message, DEFAULT_FROM_EMAIL, [owner.email])
 
-                send_mail(subject, message, DEFAULT_FROM_EMAIL, [owner.email])
-            
             # send email to notify dataset managers that user REQUESTS access
             elif not may_request_dataset:
-                subject = render_to_string('registration/dataset_to_owner_user_requested_access_subject.txt',
-                                        context={'dataset': dataset_object.name,
-                                                    'site': current_site})
-                # Email subject *must not* contain newlines
-                subject = ''.join(subject.splitlines())
-
-                message = render_to_string('registration/dataset_to_owner_user_requested_access.txt',
-                                        context={'user': self.request.user,
-                                                    'dataset': dataset_object.name,
-                                                    'motivation': motivation,
-                                                    'site': current_site})
+                subject, message = generate_communication('dataset_to_owner_user_requested_access', mail_template_context)
 
                 # for debug purposes on local machine
                 if DEBUG_EMAILS_ON:
@@ -3947,8 +4056,8 @@ class DatasetListView(ListView):
                     print('owner of dataset: ', owner.username, ' with email: ', owner.email)
                     print('user email: ', self.request.user.email)
                     print('Settings: ', DEFAULT_FROM_EMAIL)
-
-                send_mail(subject, message, DEFAULT_FROM_EMAIL, [owner.email])
+                else:
+                    send_mail(subject, message, DEFAULT_FROM_EMAIL, [owner.email])
 
         return HttpResponseRedirect(PREFIX_URL + '/datasets/available')
 
@@ -4074,7 +4183,7 @@ class DatasetManagerView(ListView):
 
         return context
 
-    def render_to_response(self, context):
+    def render_to_response(self, context, **response_kwargs):
         if 'add_view_perm' in self.request.GET or 'add_change_perm' in self.request.GET \
                     or 'delete_view_perm' in self.request.GET or 'delete_change_perm' in self.request.GET:
             return self.render_to_add_user_response(context)
@@ -4083,7 +4192,7 @@ class DatasetManagerView(ListView):
         elif 'format' in self.request.GET:
             return self.render_to_csv_response()
         else:
-            return super(DatasetManagerView, self).render_to_response(context)
+            return super(DatasetManagerView, self).render_to_response(context, **response_kwargs)
 
     def check_user_permissions_for_managing_dataset(self, dataset_object):
         """
@@ -4145,8 +4254,8 @@ class DatasetManagerView(ListView):
         """
         get = self.request.GET
         username = ''
-        if 'username' in get:
-            username = get['username']
+        if 'gebruiker' in get:
+            username = get['gebruiker']
         if username == '':
             messages.add_message(self.request, messages.ERROR,
                                  _('Username must be non-empty. Please make a selection using the drop-down list.'))
@@ -4192,15 +4301,15 @@ class DatasetManagerView(ListView):
 
     def render_to_add_user_response(self, context):
         dataset_object, response = self.get_dataset_from_request()
-        if response:
+        if not dataset_object:
             return response
         
         response = self.check_user_permissions_for_managing_dataset(dataset_object)
-        if response:
+        if response is not None:
             return response
 
         user_object, response = self.get_user_from_request()
-        if response:
+        if not user_object:
             return response
         username = user_object.username
 
@@ -4236,15 +4345,10 @@ class DatasetManagerView(ListView):
                 # send email to user
                 current_site = Site.objects.get_current()
 
-                subject = render_to_string('registration/dataset_to_user_existing_user_given_access_subject.txt',
-                                           context={'dataset': dataset_object.name,
-                                                    'site': current_site})
-                # Email subject *must not* contain newlines
-                subject = ''.join(subject.splitlines())
+                mail_template_context = {'dataset': dataset_object.name,
+                                         'site': current_site}
 
-                message = render_to_string('registration/dataset_to_user_existing_user_given_access.txt',
-                                           context={'dataset': dataset_object.name,
-                                                    'site': current_site})
+                subject, message = generate_communication('dataset_to_user_existing_user_given_access', mail_template_context)
 
                 # for debug purposes on local machine
                 if DEBUG_EMAILS_ON:
@@ -4252,8 +4356,8 @@ class DatasetManagerView(ListView):
                     print('message: ', message)
                     print('user email: ', user_object.email)
                     print('Settings: ', DEFAULT_FROM_EMAIL)
-
-                send_mail(subject, message, DEFAULT_FROM_EMAIL, [user_object.email])
+                else:
+                    send_mail(subject, message, DEFAULT_FROM_EMAIL, [user_object.email])
 
             except (PermissionError, SystemError, OSError):
                 messages.add_message(self.request, messages.ERROR, _('Error assigning view dataset permission to user.'))
@@ -4538,13 +4642,13 @@ class DatasetDetailView(DetailView):
 
         return context
 
-    def render_to_response(self, context):
+    def render_to_response(self, context, **response_kwargs):
         if 'add_owner' in self.request.GET:
             return self.render_to_add_owner_response(context)
         elif 'request_access' in self.request.GET:
             return self.render_to_request_access(context)
         else:
-            return super(DatasetDetailView, self).render_to_response(context)
+            return super(DatasetDetailView, self).render_to_response(context, **response_kwargs)
 
     def render_to_request_access(self, context):
         dataset = context['dataset']
@@ -4576,8 +4680,8 @@ class DatasetDetailView(DetailView):
 
         get = self.request.GET
         username = ''
-        if 'username' in get:
-            username = get['username']
+        if 'gebruiker' in get:
+            username = get['gebruiker']
         if username == '':
             messages.add_message(self.request, messages.ERROR, _('Username must be non-empty.'))
             return HttpResponseRedirect(PREFIX_URL + '/datasets/available')
@@ -5018,7 +5122,7 @@ class DatasetFrequencyView(DetailView):
 
         return context
 
-    def render_to_response(self, context):
+    def render_to_response(self, context, **response_kwargs):
         if self.request.GET.get('process_speakers') == self.object.acronym:
             return self.render_to_process_speakers_response(context)
         elif self.request.GET.get('create_corpus') == self.object.acronym:
@@ -5026,7 +5130,7 @@ class DatasetFrequencyView(DetailView):
         elif self.request.GET.get('update_corpus') == self.object.acronym:
             return self.render_to_update_corpus_response(context)
         else:
-            return super(DatasetFrequencyView, self).render_to_response(context)
+            return super(DatasetFrequencyView, self).render_to_response(context, **response_kwargs)
 
     def render_to_process_speakers_response(self, context):
         # check that the user is logged in
@@ -5651,7 +5755,7 @@ def gloss_ajax_complete(request, datasetid, prefix):
     # the following query only retrieves annotations for the language that match the prefix
     query = Q(annotationidglosstranslation__text__istartswith=prefix,
               annotationidglosstranslation__language=interface_language)
-    qs = Gloss.objects.filter(lemma__dataset=dataset, archived__exact=False).filter(query).distinct()
+    qs = Gloss.objects.filter(lemma__dataset=dataset, morpheme=None, archived__exact=False).filter(query).distinct()
 
     for gloss in qs:
         try:
@@ -5670,11 +5774,13 @@ def gloss_ajax_complete(request, datasetid, prefix):
 def handshape_ajax_complete(request, prefix):
     """Return a list of handshapes matching the search term
     as a JSON structure suitable for typeahead."""
-    qs = Handshape.objects.filter(name__istartswith=prefix)
+    qs = Handshape.objects.filter(name__istartswith=prefix).order_by('name')
 
     result = []
     for g in qs:
-        result.append({'name': g.name, 'machine_value': g.machine_value})
+        result += [{'name': f'{g.name}', 'machine_value': g.machine_value,
+                    'color': g.field_color if g.field_color[0] == '#' else f'#{g.field_color}'}]
+
 
     return JsonResponse(result, safe=False)
 
@@ -5698,14 +5804,14 @@ def morph_ajax_complete(request, prefix):
     query = Q(lemma__dataset=dataset, annotationidglosstranslation__text__istartswith=prefix)
     qs = Morpheme.objects.filter(query).distinct()
 
-    for g in qs:
-        annotationidglosstranslations = g.annotationidglosstranslation_set.all()
+    for morph in qs:
+        annotationidglosstranslations = morph.annotationidglosstranslation_set.all()
         if not annotationidglosstranslations:
             continue
         # if there are results, just grab the first one
         default_annotationidglosstranslation = annotationidglosstranslations.first().text
-        result.append({'annotation_idgloss': default_annotationidglosstranslation, 'idgloss': g.idgloss,
-                       'pk': "%s" % g.id})
+        result.append({'annotation_idgloss': f'{morph.pk}: {morph.to_string()}', 'idgloss': morph.idgloss,
+                       'pk': "%s" % morph.id})
 
     return JsonResponse(result, safe=False)
 
@@ -5748,8 +5854,14 @@ def lemma_ajax_complete(request, dataset_id, language_code, q):
     interface_language = Language.objects.get(language_code_3char=interface_language_3char)
     activate(interface_language.language_code_2char)
 
-    lemmas = LemmaIdgloss.objects.filter(dataset_id=dataset_id,
-                                         lemmaidglosstranslation__text__istartswith=q)\
+    lemmas_of_dataset = LemmaIdgloss.objects.filter(dataset_id=dataset_id)
+
+    morphemes_of_dataset = Morpheme.objects.filter(lemma__dataset_id=dataset_id)
+
+    morpheme_lemma_ids = [g.lemma.pk for g in morphemes_of_dataset]
+
+    lemmas = lemmas_of_dataset.exclude(id__in=morpheme_lemma_ids)
+    lemmas = lemmas.filter(lemmaidglosstranslation__text__istartswith=q)\
         .order_by('lemmaidglosstranslation__text')
 
     lemmas_dict_list = []
@@ -5794,29 +5906,25 @@ def sensetranslation_ajax_complete(request, dataset_id, language_code, q):
     sorted_sensetranslations_dict = sorted(sensetranslations_dict_list, key=lambda x : len(x['sensetranslation']))
     return JsonResponse(sorted_sensetranslations_dict, safe=False)
 
-def homonyms_ajax_complete(request, gloss_id):
 
-    try:
-        this_gloss = Gloss.objects.get(id=gloss_id, archived=False)
-        homonym_objects = this_gloss.homonym_objects()
-    except ObjectDoesNotExist:
-        homonym_objects = []
+def homonyms_ajax_complete(request, gloss_id):
+    this_gloss = get_object_or_404(Gloss, id=gloss_id, archived=False)
+    homonym_objects = this_gloss.homonym_objects()
 
     (interface_language, interface_language_code,
      default_language, default_language_code) = get_interface_language_and_default_language_codes(request)
 
-    result = []
+    same_phonology = []
     for homonym in homonym_objects:
         translations = homonym.get_annotationidglosstranslation_texts()
-
         if interface_language_code in translations.keys():
             translation = translations[interface_language_code]
         else:
             translation = translations[default_language_code]
-        result.append({ 'id': str(homonym.id), 'gloss': translation })
-
-    homonyms_dict = { str(gloss_id) : result }
-
+        same_phonology.append({ 'id': str(homonym.id), 'gloss': translation })
+    homonyms_dict = { 'glossid': str(gloss_id),
+                      'same_phonology': same_phonology,
+                      'saved_relations': this_gloss.has_homonyms() }
     return JsonResponse(homonyms_dict, safe=False)
 
 
@@ -5962,11 +6070,11 @@ def glosslist_ajax_complete(request, gloss_id):
         elif fieldname == 'hasRelation':
             # this field has a list of roles as a parameter
             if query_fields_parameters:
+                fields_parameters = [FieldChoice.objects.get(field='RelationRole', machine_value=int(roleid)) for roleid
+                                     in query_fields_parameters[0]]
                 # query_fields_parameters ends up being a list of list for this field
-                field_paramters = query_fields_parameters
-                relations_of_type = [r for r in this_gloss.relation_sources.filter(target__archived__exact=False,
-                                                                                   source__archived__exact=False)
-                                     if r.role in field_paramters]
+                relations_of_type = [r for r in this_gloss.get_relations()
+                                     if r.role_fk in fields_parameters]
                 relations = ", ".join([r.target.annotation_idgloss(default_language) for r in relations_of_type])
                 column_values.append((fieldname, relations))
         elif fieldname not in Gloss.get_field_names():
@@ -5984,6 +6092,8 @@ def glosslist_ajax_complete(request, gloss_id):
             else:
                 column_values.append((fieldname, '-'))
 
+    gloss_variations = PhonologicalVariation.objects.filter(gloss=this_gloss).order_by('variation')
+
     return render(request, 'dictionary/gloss_row.html',
                   {'focus_gloss': this_gloss,
                    'dataset_languages': dataset_languages,
@@ -5993,6 +6103,7 @@ def glosslist_ajax_complete(request, gloss_id):
                    'width_lemma_columns': len(dataset_languages),
                    'sensetranslations_per_language': sensetranslations_per_language,
                    'column_values': column_values,
+                   'gloss_variations': gloss_variations,
                    'USE_REGULAR_EXPRESSIONS': USE_REGULAR_EXPRESSIONS,
                    'SHOW_DATASET_INTERFACE_OPTIONS': SHOW_DATASET_INTERFACE_OPTIONS})
 
@@ -6006,7 +6117,6 @@ def glosslistheader_ajax(request):
         if 'query' in request.GET and 'display_fields' in request.GET and 'query_fields_parameters' in request.GET:
             display_fields = json.loads(request.GET['display_fields'])
             query_fields_parameters = json.loads(request.GET['query_fields_parameters'])
-
     selected_datasets = get_selected_datasets(request)
     dataset_languages = get_dataset_languages(selected_datasets)
 
@@ -6029,12 +6139,13 @@ def glosslistheader_ajax(request):
         if fieldname in fieldname_to_column_header.keys():
             column_headers.append((fieldname, fieldname_to_column_header[fieldname]))
         elif fieldname == 'hasRelation':
-            fields_parameters = query_fields_parameters[0]
-            field_parameters = ', '.join([field_param.capitalize() for field_param in fields_parameters])
-            if len(fields_parameters) == 1:
-                column_headers.append((fieldname, field_parameters))
-            else:
-                column_headers.append((fieldname, _("Relation: ") + field_parameters))
+            if query_fields_parameters:
+                fields_parameters = [FieldChoice.objects.get(field='RelationRole', machine_value=int(roleid)) for roleid in query_fields_parameters[0]]
+                field_parameters = ', '.join([field_param.name for field_param in fields_parameters])
+                if len(fields_parameters) == 1:
+                    column_headers.append((fieldname, field_parameters))
+                else:
+                    column_headers.append((fieldname, _("Relation: ") + field_parameters))
         elif fieldname not in Gloss.get_field_names():
             continue
         else:
@@ -6120,8 +6231,9 @@ def senselistheader_ajax(request):
             column_headers.append((fieldname, fieldname_to_column_header[fieldname]))
         elif fieldname == 'hasRelation':
             if query_fields_parameters:
-                # this is a singleton type of relation
-                relation_type = _("Type of Relation") + ':' + query_fields_parameters[0].capitalize()
+                fields_parameters = [FieldChoice.objects.get(field='RelationRole', machine_value=int(roleid)) for roleid in query_fields_parameters[0]]
+                field_parameters = ', '.join([field_param.name for field_param in fields_parameters])
+                relation_type = _("Type of Relation") + ':' + field_parameters
                 column_headers.append((fieldname, relation_type))
             else:
                 column_headers.append((fieldname, _("Type of Relation")))
@@ -6514,12 +6626,11 @@ class LemmaCreateView(CreateView):
 
 
 def create_lemma_for_gloss(request, glossid):
-    print('create lemma for gloss')
     try:
         gloss = Gloss.objects.get(id=glossid, archived=False)
     except ObjectDoesNotExist:
         try:
-            gloss = Morpheme.objects.get(id=glossid).gloss
+            gloss = Morpheme.objects.get(id=glossid)
         except ObjectDoesNotExist:
             messages.add_message(request, messages.ERROR, _("The specified gloss does not exist."))
             return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
@@ -6527,9 +6638,7 @@ def create_lemma_for_gloss(request, glossid):
     # get data from gloss before updating anything
     dataset = gloss.lemma.dataset
     dataset_languages = dataset.translation_languages.all()
-    # the last used dataset is a hidden field in the form, set by Django
-    last_used_dataset = request.POST['last_used_dataset']
-    form = LemmaCreateForm(request.POST, languages=dataset_languages, user=request.user, last_used_dataset=last_used_dataset)
+    form = LemmaCreateForm(request.POST, languages=dataset_languages, user=request.user, last_used_dataset=dataset.acronym)
     for item, value in request.POST.items():
         value = value.strip()
         if item.startswith(form.lemma_create_field_prefix):
@@ -7271,7 +7380,7 @@ class ToggleListView(ListView):
             possible_tags = [str(tag.id) for tag in Tag.objects.all()]
             vals = filter_values_on_domain(vals, possible_tags)
             if vals:
-                query_parameters['tags[]'] = vals
+                self.query_parameters['tags[]'] = vals
                 values = coerce_values_to_numbers(vals)
                 glosses_with_tag = list(
                     TaggedItem.objects.filter(tag__id__in=values).values_list('object_id', flat=True))
@@ -7430,6 +7539,8 @@ class AnnotatedGlossListView(ListView):
 
         context['sentenceform'] = self.sentence_search_form
 
+        context['search_form_gloss_ids'] = SearchGlossIds()
+
         if not self.last_used_dataset:
             if 'last_used_dataset' in self.request.session.keys():
                 self.last_used_dataset = self.request.session['last_used_dataset']
@@ -7524,6 +7635,10 @@ class AnnotatedGlossListView(ListView):
         if len(get) > 0 and 'query' not in self.request.GET:
             qs = AnnotatedGloss.objects.all().prefetch_related('gloss').filter(
                 gloss__lemma__dataset__in=selected_datasets).order_by('gloss__id', 'annotatedsentence__id')
+            if 'glossids' in self.request.GET and self.request.GET['glossids']:
+                # an XSS attempt in the field results in an empty list and no results are shown
+                glossids = parse_gloss_ids_from_value(self.request.GET['glossids'])
+                qs = qs.filter(gloss__id__in=glossids)
         elif self.query_parameters and 'query' in self.request.GET:
             gloss_query = Gloss.objects.all().prefetch_related('lemma').filter(lemma__dataset__in=selected_datasets,
                                                                                archived__exact=False)
@@ -7730,3 +7845,105 @@ def fetch_video_stills_for_gloss(request, gloss_id):
                    'PREFIX_URL': PREFIX_URL,
                    'USE_REGULAR_EXPRESSIONS': USE_REGULAR_EXPRESSIONS,
                    'SHOW_DATASET_INTERFACE_OPTIONS': SHOW_DATASET_INTERFACE_OPTIONS})
+
+
+def preview_backup_video_for_gloss(request, gloss_id, glossvideo_id):
+
+    gloss = get_object_or_404(Gloss, id=gloss_id, archived=False)
+    glossvideo = get_object_or_404(GlossVideo, id=glossvideo_id, gloss=gloss)
+
+    # introduce a mutable context variable
+    context = {'focus_gloss': gloss,
+               'glossvideo': glossvideo,
+               'filename': '',
+               'error': '',
+               'PREFIX_URL': PREFIX_URL}
+
+    user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
+    if not user_change_datasets or gloss.lemma.dataset not in user_change_datasets:
+        context['error'] = _('No permission to access backup videos.')
+        return render(request, 'dictionary/preview_backup_video.html', context)
+
+    backup_file = os.path.join(WRITABLE_FOLDER, str(glossvideo.videofile))
+    if not os.path.exists(backup_file):
+        context['error'] = _('File not found.')
+        return render(request, 'dictionary/preview_backup_video.html', context)
+
+    extension = extension_on_filename(glossvideo.videofile.path)
+    folder = get_folder_name(gloss)
+    backup_previews_folder = os.path.join(TMP_DIR, "preview-backups")
+    if not os.path.exists(backup_previews_folder):
+        os.mkdir(backup_previews_folder)
+    temp_location_video = str(os.path.join(TMP_DIR, "preview-backups", folder))
+    if not os.path.exists(temp_location_video):
+        os.mkdir(temp_location_video)
+    else:
+        # remove any previously generated temporary backup videos for this gloss
+        for tempfile in os.listdir(temp_location_video):
+            temp_file_path = os.path.join(temp_location_video, tempfile)
+            os.remove(temp_file_path)
+    flipped_video_filename = str(flipped_backup_filename(gloss, glossvideo, extension))
+    temp_video_path = os.path.join(temp_location_video, flipped_video_filename)
+    try:
+        shutil.copy(backup_file, temp_video_path)
+        video_type_extension = detect_video_file_extension(temp_video_path)
+        if not video_type_extension:
+            os.remove(temp_video_path)
+            raise TypeError
+    except TypeError:
+        context['error'] = _('This is not a video file.')
+        return render(request, 'dictionary/preview_backup_video.html', context)
+    except (PermissionError, OSError):
+        context['error'] = _('Error generating preview file.')
+        return render(request, 'dictionary/preview_backup_video.html', context)
+
+    temp_relative_path = os.path.join('tmp', "preview-backups", folder, flipped_video_filename)
+    context['filename'] = temp_relative_path
+    return render(request, 'dictionary/preview_backup_video.html', context)
+
+
+def save_backup_video_as_gloss_video(request, gloss_id, glossvideo_id):
+
+    gloss = get_object_or_404(Gloss, id=gloss_id, archived=False)
+    glossvideo = get_object_or_404(GlossVideo, id=glossvideo_id, gloss=gloss)
+    # introduce a mutable context variable
+    result = {'glossid': gloss_id,
+              'glossvideoid': glossvideo_id,
+              'feedback': ''}
+
+    user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
+    if not user_change_datasets or gloss.lemma.dataset not in user_change_datasets:
+        result['feedback'] = _('No permission to modify backup videos.')
+        return JsonResponse(result, safe=True)
+
+    backup_file = os.path.join(WRITABLE_FOLDER, str(glossvideo.videofile))
+    if not os.path.exists(backup_file):
+        result['feedback'] = _('Unable to restore backup video. File not found.')
+        return JsonResponse(result, safe=True)
+
+    extension = extension_on_filename(glossvideo.videofile.path)
+    folder = get_folder_name(gloss)
+    temp_location_video = str(os.path.join(TMP_DIR, "preview-backups", folder))
+    flipped_video_filename = str(flipped_backup_filename(gloss, glossvideo, extension))
+    temp_video_path = os.path.join(temp_location_video, flipped_video_filename)
+    if not os.path.exists(temp_video_path):
+        result['feedback'] = _('Temporary backup file not found.')
+        return JsonResponse(result, safe=True)
+
+    backup_video = str(glossvideo)
+
+    try:
+        with open(temp_video_path, 'rb') as f:
+            vfile = File(f)
+            new_glossvideo = gloss.restore_backup_video(vfile, glossvideo)
+    except (OSError, PermissionError, IOError, ValidationError) as e:
+        if os.path.exists(temp_video_path):
+            os.remove(temp_video_path)
+        feedback_message = getattr(e, 'message', repr(e))
+        result['feedback'] = feedback_message
+        return JsonResponse(result, safe=True)
+
+    new_video = str(new_glossvideo)
+    add_gloss_update_to_revision_history(request.user, gloss, 'gloss_video_restore', backup_video, new_video)
+    result['feedback'] = _('Backup video successfully restored.')
+    return JsonResponse(result, safe=True)

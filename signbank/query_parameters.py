@@ -15,18 +15,17 @@ from signbank.settings.base import EARLIEST_GLOSS_CREATION_DATE, DATE_FORMAT
 from signbank.settings.server_specific import (USE_REGULAR_EXPRESSIONS, WRITABLE_FOLDER,
                                                GLOSS_LIST_DISPLAY_FIELDS, SEARCH_BY, HANDEDNESS_ARTICULATION_FIELDS, HANDSHAPE_ETYMOLOGY_FIELDS)
 from signbank.video.models import GlossVideo, GlossVideoNME
-from signbank.dictionary.models import (Language, SignLanguage, Dialect, Gloss, Morpheme, GlossSense, ExampleSentence,
+from signbank.dictionary.models import (Language, SignLanguage, Dialect, Gloss, PhonologicalVariation, Morpheme, GlossSense, ExampleSentence,
                                         Definition, FieldChoice, Handshape, SemanticField, DerivationHistory,
                                         AnnotatedGloss, OtherMedia, RelationToForeignSign, Relation,
                                         AnnotatedSentenceTranslation, ExampleSentenceTranslation,
                                         BlendMorphology, MorphologyDefinition, SimultaneousMorphologyDefinition)
-from signbank.dictionary.forms import GlossSearchForm, SentenceForm
+from signbank.dictionary.forms import GlossSearchForm, SentenceForm, PhonologicalVariationFilter
 from signbank.dictionary.field_choices import fields_to_fieldcategory_dict
-from signbank.dictionary.translate_choice_list import choicelist_queryset_to_translated_dict
+from signbank.dictionary.translate_choice_list import choicelist_queryset_to_translated_dict, \
+    machine_value_to_translated_human_value
 from signbank.tools import get_dataset_languages, get_multiselect_fieldnames, get_available_url_parameters_for_template
 from signbank.dictionary.context_data import get_selected_datasets
-
-from easy_select2.widgets import Select2
 
 
 def list_to_query(query_list):
@@ -82,6 +81,23 @@ def coerce_values_to_numbers(vals):
 def filter_values_on_domain(vals, domain):
     values = [v for v in vals if re.match(r"[1-9]\d*$", v) and v in domain]
     return values
+
+
+def parse_gloss_ids_from_value(value):
+    split_values = value.strip().split()
+    return coerce_values_to_numbers(split_values)
+
+
+def filter_gloss_ids_of_textarea(value):
+    """
+    Used by form SearchGlossIds, Gloss Search by Gloss Ids
+    :view: GlossListView, AnnotatedGlossListView, SenseListView
+    :param value: string containing gloss ids separated by white space or commas
+    :return: string containing gloss ids separated by newline characters
+    """
+    split_values = value.strip().split()
+    filtered_values = [v for v in split_values if re.match(r"[1-9]\d*$", v)]
+    return '\n'.join(filtered_values)
 
 
 def query_parameters_this_gloss(phonology_focus, phonology_matrix):
@@ -241,6 +257,9 @@ def convert_query_parameters_to_filter(query_parameters):
     for get_key, get_value in query_parameters.items():
         if get_key in ['search_type', 'isRepresentative', 'annotatedSentenceContains']:
             continue
+        elif get_key == 'glossids':
+            glossids = parse_gloss_ids_from_value(get_value)
+            query_list.append(Q(id__in=glossids))
         elif get_key.startswith(glosssearch) or get_key.startswith(lemmasearch) \
                 or get_key.startswith(keywordsearch):
             # because of joining tables, these are done in a separate function
@@ -256,6 +275,16 @@ def convert_query_parameters_to_filter(query_parameters):
         elif get_key == 'translation' and get_value:
             query_filter_sense_text = 'translation__translation__text__' + text_filter
             query_list.append(Q(**{query_filter_sense_text: get_value}))
+
+        elif get_key == 'hasphonologicalvariations' and get_value != '':
+            gloss_ids_with_phonological_variations = PhonologicalVariation.objects.values_list('gloss_id',
+                                                                                               flat=True).distinct()
+            if get_value == PhonologicalVariationFilter.HAS_VARIATION.value:
+                query_list.append(Q(pk__in=gloss_ids_with_phonological_variations))
+            elif get_value == PhonologicalVariationFilter.NO_VARIATION.value:
+                query_list.append(~Q(pk__in=gloss_ids_with_phonological_variations))
+            else:
+                continue
 
         elif get_key == 'inWeb' and get_value != '':
             val = get_value == '2'
@@ -409,7 +438,7 @@ def convert_query_parameters_to_filter(query_parameters):
             q_filter = mapped_key + '__machine_value__in'
             query_list.append(Q(** {q_filter: get_value}))
         elif get_key in ['hasRelation[]']:
-            relations_with_this_role = Relation.objects.filter(role__in=get_value)
+            relations_with_this_role = Relation.objects.filter(role_fk__machine_value__in=get_value)
             pks_for_glosses_with_correct_relation = [relation.source.pk for relation in relations_with_this_role]
             query_list.append(Q(pk__in=pks_for_glosses_with_correct_relation))
         elif get_key in ['relation']:
@@ -537,6 +566,8 @@ def pretty_print_query_fields(dataset_languages, query_parameters):
             continue
         elif key == 'search_type':
             query_dict[key] = gettext("Search Type")
+        elif key == 'glossids':
+            query_dict[key] = gettext("Gloss Ids")
         elif key == 'dialect[]':
             query_dict[key] = gettext("Dialect")
         elif key == 'signlanguage[]':
@@ -599,14 +630,6 @@ def pretty_print_query_values(dataset_languages, query_parameters):
     UNKNOWNBOOLEANCHOICES = {'0': _('-'), '2': _('True'), '3': _('False')}
     NULLBOOLEANCHOICES = {'0': _('-'), '2': _('True'), '3': _('False')}
     YESNOCHOICES = {'0': '-', 'yes': _('Yes'), 'no': _('No'), '2': _('Yes'), '3': _('No')}
-    RELATION_ROLE_CHOICES = {'homonym': _('Homonym'),
-                             'synonym': _('Synonym'),
-                             'variant': _('Variant'),
-                             'antonym': _('Antonym'),
-                             'hyponym': _('Hyponym'),
-                             'hypernym': _('Hypernym'),
-                             'seealso': _('See Also'),
-                             'paradigm': _('Handshape Paradigm')}
     SEARCH_TYPE_CHOICES = {
         'sign': _("Search Sign"),
         'sense': _("Search Senses"),
@@ -640,12 +663,10 @@ def pretty_print_query_values(dataset_languages, query_parameters):
             query_dict[key] = tag_names
         elif key[-2:] == '[]':
             if key in ['hasRelation[]']:
-                choices_for_category = [RELATION_ROLE_CHOICES.get(val, '') for val in query_parameters[key]]
-                query_dict[key] = list(set(choices_for_category))
-                continue
+                choices_for_category = FieldChoice.objects.filter(field='RelationRole', machine_value__in=query_parameters[key])
             # in the Gloss Search Form, multiple choice fields have a list of values
             # these are all displayed in the Query Parameters display (as non-selectable buttons in the template)
-            if key[:-2] in ['domhndsh', 'subhndsh', 'final_domhndsh', 'final_subhndsh']:
+            elif key[:-2] in ['domhndsh', 'subhndsh', 'final_domhndsh', 'final_subhndsh']:
                 choices_for_category = Handshape.objects.filter(machine_value__in=query_parameters[key])
             elif key[:-2] in ['semField']:
                 choices_for_category = SemanticField.objects.filter(machine_value__in=query_parameters[key])
@@ -675,7 +696,7 @@ def pretty_print_query_values(dataset_languages, query_parameters):
                 query_dict[key] = _('Yes')
             elif query_parameters[key] in ['3']:
                 query_dict[key] = _('No')
-        elif key in ['inWeb', 'isNew', 'excludeFromEcv', 'hasvideo', 'hasnmevideo', 'hasothermedia']:
+        elif key in ['hasphonologicalvariations', 'inWeb', 'isNew', 'excludeFromEcv', 'hasvideo', 'hasnmevideo', 'hasothermedia']:
             query_dict[key] = NULLBOOLEANCHOICES.get(query_parameters[key], NULLBOOLEANCHOICES['0'])
         elif key in ['defspublished', 'hasmultiplesenses', 'negative', 'hasannotatedsentences']:
             query_dict[key] = YESNOCHOICES.get(query_parameters[key], YESNOCHOICES['0'])
@@ -720,7 +741,7 @@ def query_parameters_toggle_fields(query_parameters):
     query_fields_focus = []
     query_fields_parameters = []
     for qp_key in query_parameters.keys():
-        if qp_key in ['search_type', 'isRepresentative', 'annotatedSentenceContains']:
+        if qp_key in ['search_type', 'isRepresentative', 'annotatedSentenceContains', 'glossids']:
             continue
         if qp_key.startswith(GlossSearchForm.gloss_search_field_prefix) or \
                 qp_key.startswith(GlossSearchForm.lemma_search_field_prefix) or \
@@ -814,8 +835,9 @@ def search_fields_from_get(searchform, GET):
                 continue
             search_fields_to_populate[get_key] = values
             search_keys.append(get_key)
-        elif get_key in ['translation', 'search']:
+        elif get_key in ['translation', 'search', 'glossids']:
             search_fields_to_populate[get_key] = get_value
+            # these fields are not stored in the search_keys list
         elif get_key not in search_form_fields:
             # skip csrf_token and page
             continue
@@ -925,7 +947,15 @@ def queryset_from_get(formclass, searchform, GET, qs):
             elif get_key == 'createdAfter':
                 qs = qs.filter(creationDate__range=(created_after_date, DT.datetime.now()))
         elif searchform.fields[get_key].widget.input_type in ['select']:
-            if get_key in ['inWeb', 'repeat', 'altern', 'isNew']:
+            if get_key in ['hasphonologicalvariations']:
+                gloss_ids_with_phonological_variations = PhonologicalVariation.objects.values_list('gloss_id',
+                                                                                                   flat=True).distinct()
+                if get_value == PhonologicalVariationFilter.HAS_VARIATION.value:
+                    qs = qs.filter(pk__in=gloss_ids_with_phonological_variations)
+                elif get_value == PhonologicalVariationFilter.NO_VARIATION.value:
+                    qs = qs.exclude(pk__in=gloss_ids_with_phonological_variations)
+                continue
+            elif get_key in ['inWeb', 'repeat', 'altern', 'isNew']:
                 val = get_value == '2'
                 key = get_key + '__exact'
             elif get_key in ['hasvideo', 'hasnmevideo']:
@@ -954,17 +984,7 @@ def set_up_fieldchoice_translations(form, fields_with_choices):
         if fieldname not in form.fields.keys():
             continue
         if fieldname == 'hasRelation':
-            # non-fieldchoice field, allow translations
-            relations = [('homonym', _('Homonym')),
-                         ('synonym', _('Synonym')),
-                         ('variant', _('Variant')),
-                         ('antonym', _('Antonym')),
-                         ('hyponym', _('Hyponym')),
-                         ('hypernym', _('Hypernym')),
-                         ('seealso', _('See Also')),
-                         ('paradigm', _('Handshape Paradigm'))]
-            form.fields[fieldname].choices = relations
-            continue
+            field_choices = FieldChoice.objects.filter(field='RelationRole', machine_value__gt=1).order_by('name')
         elif fieldname.startswith('semField'):
             field_choices = SemanticField.objects.all().order_by('name')
         elif fieldname.startswith('derivHist'):
@@ -1040,12 +1060,10 @@ def set_up_signlanguage_dialects_fields(view, form):
     field_label_signlanguage = gettext("Sign Language")
     field_label_dialects = gettext("Dialect")
     form.fields['signlanguage'] = forms.ModelMultipleChoiceField(label=field_label_signlanguage,
-                                                                 widget=Select2,
                                                                  queryset=SignLanguage.objects.filter(
                                                                  dataset__in=selected_datasets).distinct())
 
     form.fields['dialect'] = forms.ModelMultipleChoiceField(label=field_label_dialects,
-                                                            widget=Select2,
                                                             queryset=Dialect.objects.filter(
                                                             signlanguage__dataset__in=selected_datasets))
 
@@ -1113,7 +1131,8 @@ def queryset_glosssense_from_get(model, formclass, searchform, GET, qs):
                 query_filter = gloss_prefix + 'id__in'
                 qs = qs.filter(**{query_filter: target_morphemes})
             elif field in ['hasRelation']:
-                relations_with_this_role = Relation.objects.filter(role__in=vals)
+                values = coerce_values_to_numbers(vals)
+                relations_with_this_role = Relation.objects.filter(role_fk__machine_value__in=values)
                 pks_for_glosses_with_correct_relation = [relation.source.pk for relation in relations_with_this_role]
                 query_filter = gloss_prefix + 'pk__in'
                 qs = qs.filter(**{query_filter: pks_for_glosses_with_correct_relation})
@@ -1204,7 +1223,15 @@ def queryset_glosssense_from_get(model, formclass, searchform, GET, qs):
             elif get_key == 'createdAfter':
                 qs = qs.filter(**{query_filter: (created_after_date, DT.datetime.now())})
         elif searchform.fields[get_key].widget.input_type in ['select']:
-            if get_key in ['hasmultiplesenses']:
+            if get_key in ['hasphonologicalvariations']:
+                gloss_ids_with_phonological_variations = PhonologicalVariation.objects.values_list('gloss_id',
+                                                                                                   flat=True).distinct()
+                if get_value == PhonologicalVariationFilter.HAS_VARIATION.value:
+                    qs = qs.filter(pk__in=gloss_ids_with_phonological_variations)
+                elif get_value == PhonologicalVariationFilter.NO_VARIATION.value:
+                    qs = qs.exclude(pk__in=gloss_ids_with_phonological_variations)
+                continue
+            elif get_key in ['hasmultiplesenses']:
                 if get_value == '2':
                     multiple_senses = [gsv['gloss'] for gsv in GlossSense.objects.values(
                         'gloss').annotate(Count('id')).filter(id__count__gt=1)]
@@ -1392,10 +1419,11 @@ def query_parameters_from_get(model, searchform, GET, query_parameters):
             if not values:
                 continue
             query_parameters[get_key] = values
-        elif get_key not in search_form_fields:
-            # skip csrf_token and page
-            continue
-        elif get_key not in model.get_field_names():
+        elif get_key == 'glossids':
+            list_of_ids = filter_gloss_ids_of_textarea(get_value)
+            if list_of_ids:
+                query_parameters[get_key] = list_of_ids
+        elif get_key not in available:
             continue
         elif searchform.fields[get_key].widget.input_type == 'select':
             search_form_choices = list(dict(searchform.fields[get_key].widget.choices).keys())

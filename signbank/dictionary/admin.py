@@ -1,22 +1,26 @@
 from django.db.models import Q
 from django.db import models
-from reversion.admin import VersionAdmin
 from django import forms
 from django.forms import Textarea
 from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
-from django.contrib.admin import SimpleListFilter
+from django.contrib.admin import SimpleListFilter, ModelAdmin
 
 from modeltranslation.admin import TranslationAdmin
 from django.contrib.auth import get_permission_codename
 from django.utils.translation import override, gettext_lazy as _
+from urllib.parse import parse_qsl
+import copy
 
 from guardian.admin import GuardedModelAdmin
+from datetime import timedelta
+from django.utils import timezone
 
-from signbank.settings.server_specific import FIELDS, SHOW_DATASET_INTERFACE_OPTIONS, LANGUAGE_CODE, SHOW_FIELD_CHOICE_COLORS
+from signbank.settings.server_specific import (FIELDS, SHOW_DATASET_INTERFACE_OPTIONS, LANGUAGE_CODE, SHOW_FIELD_CHOICE_COLORS,
+                                               LANGUAGES, MODELTRANSLATION_LANGUAGES)
 from signbank.dictionary.models import (Dataset, Gloss, Translation, LemmaIdgloss, FieldChoice, RelationToForeignSign,
                                         Definition, Relation, AnnotationIdglossTranslation, Language, SignLanguage,
                                         LemmaIdglossTranslation, Handshape, SemanticField, SemanticFieldTranslation,
@@ -26,18 +30,19 @@ from signbank.dictionary.models import (Dataset, Gloss, Translation, LemmaIdglos
                                         MorphologyDefinition, SimultaneousMorphologyDefinition,
                                         DerivationHistory, DerivationHistoryTranslation,
                                         GlossRevision, DeletedGlossOrMedia,
-                                        UserProfile, Affiliation, AffiliatedUser,
+                                        UserProfile, Affiliation, AffiliatedUser, SignbankAPIToken,
                                         SearchHistory,
                                         QueryParameterMultilingual,  QueryParameterSemanticField,
                                         QueryParameterDerivationHistory,
-                                        QueryParameterBoolean, QueryParameterFieldChoice, QueryParameterHandshape)
+                                        QueryParameterBoolean, QueryParameterFieldChoice, QueryParameterHandshape,
+                                        PhonologicalVariation)
 from signbank.dictionary.forms import (FieldChoiceForm, SemanticFieldForm, HandshapeForm,
                                        QueryParameterFieldChoiceForm, SearchHistoryForm, QueryParameterBooleanForm,
                                        QueryParameterMultilingualForm, QueryParameterHandshapeForm)
 from signbank.tools import (get_fields_with_choices_glosses, get_fields_with_choices_handshapes,
     get_fields_with_choices_definition, get_fields_with_choices_morphology_definition,
     get_fields_with_choices_other_media_type, get_fields_with_choices_morpheme_type,
-    get_fields_with_choices_examplesentences, get_gloss_handshape_fields)
+    get_fields_with_choices_examplesentences, get_gloss_handshape_fields, get_fields_with_choices_relation)
 
 class DatasetAdmin(GuardedModelAdmin):
     model = Dataset
@@ -53,8 +58,21 @@ class DatasetAdmin(GuardedModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and not request.user.is_superuser and not obj.owners.filter(pk=request.user.pk).exists():
+            return readonly_fields
+        return [field for field in readonly_fields if field not in ('acronym', 'default_language')]
 
-class KeywordAdmin(VersionAdmin):
+    def has_change_permission(self, request, obj=None):
+        if not super().has_change_permission(request, obj):
+            return False
+        if obj is not None and not request.user.is_superuser and not obj.owners.filter(pk=request.user.pk).exists():
+            return False
+        return True
+
+
+class KeywordAdmin(ModelAdmin):
     search_fields = ['^text']
 
     def get_actions(self, request):
@@ -313,7 +331,7 @@ class GlossAdminForm(forms.ModelForm):
         return form
 
 
-class GlossAdmin(VersionAdmin):
+class GlossAdmin(ModelAdmin):
 
     readonly_fields = ['id', 'lemma', 'signlanguage', 'dialect'] + FIELDS['main'] \
                       + FIELDS['phonology'] \
@@ -370,7 +388,7 @@ class GlossAdmin(VersionAdmin):
         return False
 
 
-class MorphologyDefinitionAdmin(VersionAdmin):
+class MorphologyDefinitionAdmin(ModelAdmin):
     model = MorphologyDefinition
 
     list_display = ['id', 'morpheme', 'parent_gloss_id', 'parent_gloss_translations', 'role']
@@ -407,7 +425,7 @@ class MorphologyDefinitionAdmin(VersionAdmin):
         return ", ".join(translations)
 
 
-class SimultaneousMorphologyDefinitionAdmin(VersionAdmin):
+class SimultaneousMorphologyDefinitionAdmin(ModelAdmin):
     model = MorphologyDefinition
 
     list_display = ['id', 'morpheme', 'parent_gloss_id', 'parent_gloss_translations', 'role']
@@ -444,7 +462,7 @@ class SimultaneousMorphologyDefinitionAdmin(VersionAdmin):
         return ", ".join(translations)
 
 
-class HandshapeAdmin(VersionAdmin, TranslationAdmin):
+class HandshapeAdmin(TranslationAdmin):
 
     readonly_fields = ['machine_value']
     actions = ['delete_selected']
@@ -497,13 +515,12 @@ class HandshapeAdmin(VersionAdmin, TranslationAdmin):
 
     def has_delete_permission(self, request, obj=None):
         if not obj:
-            # print('ADMIN has_delete_permission obj is None')
             # just return False if there is no object, prevent arbitrary deletion of field choices
             return False
 
         machine_value = obj.__dict__.get('machine_value', 0)
-        if not machine_value:
-            print('ADMIN has_delete_permission: handshape ', obj.name, ' has an empty machine value')
+        if machine_value in [0, 1]:
+            return False
 
         # check if this is a duplicate, if so allow deletion
         handshapes_with_same_machine_value = Handshape.objects.filter(machine_value=machine_value).count()
@@ -536,7 +553,7 @@ class SemanticFieldTranslationInline(admin.TabularInline):
         }
 
 
-class SemanticFieldAdmin(VersionAdmin, TranslationAdmin):
+class SemanticFieldAdmin(TranslationAdmin):
 
     model = SemanticField
     fields = ['machine_value', 'name', 'field_color', 'description']
@@ -574,7 +591,7 @@ class SemanticFieldAdmin(VersionAdmin, TranslationAdmin):
         return False
 
 
-class SemanticFieldTranslationAdmin(VersionAdmin):
+class SemanticFieldTranslationAdmin(ModelAdmin):
 
     model = SemanticFieldTranslation
 
@@ -632,7 +649,7 @@ class DerivationHistoryTranslationInline(admin.TabularInline):
         }
 
 
-class DerivationHistoryAdmin(VersionAdmin, TranslationAdmin):
+class DerivationHistoryAdmin(TranslationAdmin):
 
     model = DerivationHistory
     form = DerivationHistoryAdminForm
@@ -657,7 +674,7 @@ class DerivationHistoryAdmin(VersionAdmin, TranslationAdmin):
         return False
 
 
-class DerivationHistoryTranslationAdmin(VersionAdmin):
+class DerivationHistoryTranslationAdmin(ModelAdmin):
 
     model = DerivationHistoryTranslation
 
@@ -716,7 +733,7 @@ class GlossRevisionDatasetFilter(admin.SimpleListFilter):
         return queryset.all()
 
 
-class GlossRevisionAdmin(VersionAdmin):
+class GlossRevisionAdmin(ModelAdmin):
 
     model = GlossRevision
 
@@ -769,7 +786,7 @@ class DialectInline(admin.TabularInline):
     }
 
 
-class DialectAdmin(VersionAdmin):
+class DialectAdmin(ModelAdmin):
     model = Dialect
 
     list_display = ['id', 'signlanguage', 'name', 'description']
@@ -790,7 +807,7 @@ class DialectAdmin(VersionAdmin):
         return actions
 
 
-class SignLanguageAdmin(VersionAdmin):
+class SignLanguageAdmin(ModelAdmin):
     model = SignLanguage
     inlines = [DialectInline]
     list_display = ['id', 'name', 'description']
@@ -818,18 +835,107 @@ class UserProfileInline(admin.StackedInline):
     verbose_name_plural = 'profile'
 
 
+class SignbankAPITokenInline(admin.TabularInline):
+    """Show a user's API tokens on the user page; new tokens are made in the API Tokens admin or the profile page"""
+    model = SignbankAPIToken
+    fk_name = 'signbank_user'
+    fields = ['name', 'prefix', 'created', 'expires_at', 'last_used_at', 'is_active', 'read_only', 'rate_limit']
+    readonly_fields = ['prefix', 'created', 'last_used_at']
+    extra = 0
+    show_change_link = True
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 # Define a new User admin
 class UserAdmin(UserAdmin):
-    inlines = (UserProfileInline, )
+    inlines = (UserProfileInline, SignbankAPITokenInline)
 
 
-class FieldChoiceAdmin(VersionAdmin, TranslationAdmin):
+class APITokenStatusFilter(SimpleListFilter):
+    title = _('status')
+    parameter_name = 'status'
+
+    def lookups(self, request, model_admin):
+        return [('valid', _('Valid')), ('expired', _('Expired')), ('inactive', _('Inactive'))]
+
+    def queryset(self, request, queryset):
+        now = timezone.now()
+        if self.value() == 'valid':
+            return queryset.filter(is_active=True).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        if self.value() == 'expired':
+            return queryset.filter(expires_at__lte=now)
+        if self.value() == 'inactive':
+            return queryset.filter(is_active=False)
+        return queryset
+
+
+class SignbankAPITokenAdmin(ModelAdmin):
+    list_display = ['signbank_user', 'name', 'prefix', 'created', 'expires_at', 'last_used_at',
+                    'is_active', 'read_only', 'rate_limit', 'is_expired']
+    list_filter = [APITokenStatusFilter, 'is_active', 'read_only']
+    search_fields = ['signbank_user__username', 'signbank_user__email', 'name', 'prefix']
+    list_select_related = ['signbank_user']
+    autocomplete_fields = ['signbank_user']
+    readonly_fields = ['prefix', 'created', 'last_used_at']
+    fields = ['signbank_user', 'name', 'prefix', 'created', 'last_used_at',
+              'expires_at', 'is_active', 'read_only', 'rate_limit']
+    actions = ['deactivate_tokens', 'activate_tokens', 'extend_tokens_90_days']
+
+    @admin.display(boolean=True, description=_('Expired'))
+    def is_expired(self, obj):
+        return obj.is_expired()
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj:
+            # a token cannot be moved to another user
+            return self.readonly_fields + ['signbank_user']
+        return self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            super().save_model(request, obj, form, change)
+            return
+        from signbank.api_token import generate_auth_token, hash_token, TOKEN_PREFIX_LENGTH
+        new_token = generate_auth_token()
+        obj.api_token = hash_token(new_token)
+        obj.prefix = new_token[:TOKEN_PREFIX_LENGTH]
+        super().save_model(request, obj, form, change)
+        self.message_user(request, _("The new API token for %(user)s is: %(token)s  "
+                                     "Copy it now and give it to the user: it will not be shown again.")
+                          % {'user': obj.signbank_user.username, 'token': new_token}, messages.WARNING)
+
+    @admin.action(description=_('Deactivate selected tokens'))
+    def deactivate_tokens(self, request, queryset):
+        updated = queryset.update(is_active=False)
+        self.message_user(request, _("%(count)d token(s) deactivated.") % {'count': updated})
+
+    @admin.action(description=_('Activate selected tokens'))
+    def activate_tokens(self, request, queryset):
+        updated = queryset.update(is_active=True)
+        self.message_user(request, _("%(count)d token(s) activated.") % {'count': updated})
+
+    @admin.action(description=_('Extend selected tokens by 90 days'))
+    def extend_tokens_90_days(self, request, queryset):
+        # tokens that never expire are left alone; expired tokens are extended from now
+        now = timezone.now()
+        updated = 0
+        for signbank_token in queryset.filter(expires_at__isnull=False):
+            signbank_token.expires_at = max(signbank_token.expires_at, now) + timedelta(days=90)
+            signbank_token.save(update_fields=['expires_at'])
+            updated += 1
+        self.message_user(request, _("%(count)d token(s) extended. Tokens that never expire were not changed.")
+                          % {'count': updated})
+
+
+class FieldChoiceAdmin(TranslationAdmin):
     readonly_fields = ['machine_value']
     actions = ['delete_selected']
 
     model = FieldChoice
     fields = ['field', 'name'] \
-             + ['field_color', 'machine_value']
+             + ['field_color', 'machine_value', 'reverse_identity', 'reverse']
     form = FieldChoiceForm
 
     show_field_choice_colors = SHOW_FIELD_CHOICE_COLORS
@@ -859,7 +965,41 @@ class FieldChoiceAdmin(VersionAdmin, TranslationAdmin):
             obj_color = obj.field_color
             if obj_color[0] != '#':
                 obj.field_color = '#'+obj.field_color
+        else:
+            # a new field choice is being created or edited
+            # see if the user is inside a category
+            try:
+                changelist_filters = request.GET['_changelist_filters']
+            except KeyError:
+                changelist_filters = ''
+
+            if changelist_filters:
+                query_params = dict(parse_qsl(changelist_filters))
+            else:
+                query_params = ''
+            if query_params:
+                new_field_category = query_params.get('field__exact')
+                if new_field_category == 'RelationRole':
+                    print('creating a relation role, expand the form: Not implemented yet')
         return form
+
+    def get_fields(self, request, obj=None):
+        fields = super(FieldChoiceAdmin, self).get_fields(request, obj)
+        if obj is not None and obj.field != 'RelationRole':
+            # the field choice already exists, only show the editable fields
+            # fields = [f for f in fields if not f.startswith('reverse')]
+            return fields
+        new_fields = {}
+        for language_code in MODELTRANSLATION_LANGUAGES:
+            reverse_name_languagecode = 'reverse_name_' + language_code.replace('-', '_')
+            new_fields[reverse_name_languagecode] = forms.CharField(
+                label=f"Name [{language_code}]",
+                required=False, max_length=50)
+        for field_name, form_field in new_fields.items():
+            if field_name not in fields:
+                fields.append(field_name)
+                self.form.declared_fields.update({field_name: form_field})
+        return fields
 
     def get_actions(self, request):
         actions = super(FieldChoiceAdmin, self).get_actions(request)
@@ -877,7 +1017,6 @@ class FieldChoiceAdmin(VersionAdmin, TranslationAdmin):
 
     def has_delete_permission(self, request, obj=None):
         if not obj:
-            # print('ADMIN has_delete_permission obj is None')
             # just return False if there is no object, prevent arbitrary deletion of field choices
             return False
 
@@ -970,6 +1109,16 @@ class FieldChoiceAdmin(VersionAdmin, TranslationAdmin):
             count_in_use = Morpheme.objects.filter(query_d).count()
             return not count_in_use
 
+        fields_with_choices_relation = get_fields_with_choices_relation()
+        if field_value in fields_with_choices_relation.keys():
+            queries_d = [Q(**{field_name + '__machine_value': field_machine_value})
+                         for field_name in fields_with_choices_relation[field_value]]
+            query_d = queries_d.pop()
+            for item in queries_d:
+                query_d |= item
+            count_in_use = Relation.objects.filter(query_d).count()
+            return not count_in_use
+
         # fall through: the fieldname is not used in Gloss, Handshape, Definition, MorphologyDefinition, OtherMedia, Morpheme
         print('ADMIN, field choices, has_delete_permission: fall through on: ', field_value)
         opts = self.opts
@@ -1002,25 +1151,26 @@ class FieldChoiceAdmin(VersionAdmin, TranslationAdmin):
     delete_selected.short_description = "Delete selected field choices"
 
     def save_model(self, request, obj, form, change):
-
+        qs = FieldChoice.objects.filter(field=obj.field)
+        highest_machine_value = max([field_choice.machine_value for field_choice in qs])
         if not obj.machine_value:
             # Check out the query-set and make sure that it exists
-            qs = FieldChoice.objects.filter(field=obj.field)
+            qs = FieldChoice.objects.filter(field=obj.field, machine_value__gt=1)
             if qs.count() == 0:
                 # The field does not yet occur within FieldChoice
-                # Future: ask user if that is what he wants (don't know how...)
                 # For now: assume user wants to add a new field (e.g: wordClass)
                 # NOTE: start with '2', because 0,1 are already taken by default values
                 obj.machine_value = 2
             else:
-                # Calculate highest currently occurring value
-                highest_machine_value = max([field_choice.machine_value for field_choice in qs])
                 # The automatic machine value we calculate is 1 higher
                 obj.machine_value = highest_machine_value+1
         elif obj.machine_value < 2:
             # this case is prevented in the interface via Permission Denied
             return
 
+        obj.save()
+
+        updated = []
         if 'field_color' in form.data.keys():
             new_color = form.data['field_color']
             # strip any initial #'s
@@ -1029,23 +1179,65 @@ class FieldChoiceAdmin(VersionAdmin, TranslationAdmin):
             # store only the hex part
             original_color = getattr(obj, 'field_color')
             if new_color != original_color:
+                updated.append('field_color')
                 setattr(obj, 'field_color', new_color)
 
         with override(LANGUAGE_CODE):
             for name_field in form.data.keys():
-                if name_field not in form.fields:
+                if name_field not in form.fields or name_field == 'machine_value':
                     continue
                 if name_field == 'field_color' or name_field == 'csrfmiddlewaretoken':
+                    continue
+                if name_field == 'reverse_identity':
+                    continue
+                if name_field == 'reverse' and form.data['field'] != 'RelationRole':
+                    continue
+                if name_field.startswith('reverse'):
                     continue
                 new_name_value = form.data[name_field]
                 original_value = getattr(obj, name_field)
                 if new_name_value != original_value:
+                    updated.append(name_field)
                     setattr(obj, name_field, new_name_value)
+        try:
+            obj.save(update_fields=updated)
+        except Exception as e:
+            print('Constraint violated, FieldChoice not saved: ', e)
 
-            try:
-                obj.save()
-            except Exception as e:
-                print('Constraint violated, FieldChoice not saved: ', obj.field, obj.machine_value, obj.id, e)
+        if getattr(obj, 'field') != 'RelationRole' or 'reverse_identity' not in form.data.keys():
+            # this is not a creation of a new relation role
+            return
+
+        relation_role_obj = obj
+
+        if 'reverse_identity' in form.data.keys() and form.data['reverse_identity'] == 'True':
+            relation_role_obj.reverse = relation_role_obj
+            relation_role_obj.save()
+            return
+
+        # The new machine value we calculate is 2 higher
+        reverse_relation_role_obj = FieldChoice(field='RelationRole', machine_value=highest_machine_value+2)
+
+        with override(LANGUAGE_CODE):
+            for language in MODELTRANSLATION_LANGUAGES:
+                name_languagecode = 'name_' + language.replace('-', '_')
+                reverse_relation_name_languagecode = 'reverse_name_' + language.replace('-', '_')
+                if reverse_relation_name_languagecode in form.data.keys():
+                    new_name_value = form.data[reverse_relation_name_languagecode]
+                    setattr(reverse_relation_role_obj, name_languagecode, new_name_value)
+            reverse_relation_role_obj.reverse = relation_role_obj
+
+        try:
+            reverse_relation_role_obj.save()
+        except Exception as e:
+            print('Constraint violated, FieldChoice reverse relation not saved: ', 'RelationRole', highest_machine_value+2, e)
+
+        relation_role_obj.reverse = reverse_relation_role_obj
+
+        try:
+            relation_role_obj.save()
+        except Exception as e:
+            print('Constraint violated, FieldChoice reverse relation not saved: ', 'RelationRole', highest_machine_value+2, e)
 
 
 class LanguageAdmin(TranslationAdmin):
@@ -1072,7 +1264,7 @@ class LemmaIdglossAdminForm(forms.ModelForm):
         }
 
 
-class LemmaIdglossAdmin(VersionAdmin):
+class LemmaIdglossAdmin(ModelAdmin):
 
     list_display = ['id', 'dataset', 'lemmaidgloss']
     fields = ['dataset']
@@ -1129,7 +1321,7 @@ class LemmaIdglossAdmin(VersionAdmin):
         return False
 
 
-class LemmaIdglossTranslationAdmin(VersionAdmin):
+class LemmaIdglossTranslationAdmin(ModelAdmin):
     readonly_fields = ['lemma', 'language', 'text']
     fields = ['lemma', 'language', 'text']
 
@@ -1174,7 +1366,7 @@ class LemmaIdglossTranslationAdmin(VersionAdmin):
         return False
 
 
-class QueryParameterFieldChoiceAdmin(VersionAdmin):
+class QueryParameterFieldChoiceAdmin(ModelAdmin):
 
     model = QueryParameterFieldChoice
 
@@ -1199,7 +1391,7 @@ class QueryParameterFieldChoiceAdmin(VersionAdmin):
         return actions
 
 
-class QueryParameterHandshapeAdmin(VersionAdmin):
+class QueryParameterHandshapeAdmin(ModelAdmin):
 
     model = QueryParameterHandshape
     form = QueryParameterHandshapeForm
@@ -1223,7 +1415,7 @@ class QueryParameterHandshapeAdmin(VersionAdmin):
         return actions
 
 
-class QueryParameterSemanticFieldAdmin(VersionAdmin):
+class QueryParameterSemanticFieldAdmin(ModelAdmin):
 
     model = QueryParameterSemanticField
 
@@ -1246,7 +1438,7 @@ class QueryParameterSemanticFieldAdmin(VersionAdmin):
         return actions
 
 
-class QueryParameterDerivationHistoryAdmin(VersionAdmin):
+class QueryParameterDerivationHistoryAdmin(ModelAdmin):
 
     model = QueryParameterDerivationHistory
 
@@ -1269,7 +1461,7 @@ class QueryParameterDerivationHistoryAdmin(VersionAdmin):
         return actions
 
 
-class QueryParameterBooleanAdmin(VersionAdmin):
+class QueryParameterBooleanAdmin(ModelAdmin):
 
     model = QueryParameterBoolean
 
@@ -1294,7 +1486,7 @@ class QueryParameterBooleanAdmin(VersionAdmin):
         return actions
 
 
-class QueryParameterMultilingualAdmin(VersionAdmin):
+class QueryParameterMultilingualAdmin(ModelAdmin):
 
     model = QueryParameterMultilingual
     form = QueryParameterMultilingualForm
@@ -1318,7 +1510,7 @@ class QueryParameterMultilingualAdmin(VersionAdmin):
         return actions
 
 
-class SearchHistoryAdmin(VersionAdmin):
+class SearchHistoryAdmin(ModelAdmin):
 
     model = SearchHistory
 
@@ -1458,9 +1650,59 @@ class AffiliatedUserAdmin(admin.ModelAdmin):
     list_display = ("affiliation", "user", )
 
 
+ATTRS_FOR_FORMS = {'class': 'form-control'}
+
+
+class PhonologicalVariationForm(forms.ModelForm):
+
+    class meta:
+        model = PhonologicalVariation
+        fields = ['gloss', 'variation', 'handedness', 'domhndsh', 'subhndsh', 'locprim']
+
+    def __init__(self, *args, **kwargs):
+
+        super(PhonologicalVariationForm, self).__init__(*args, **kwargs)
+
+        self.fields['handedness'] = forms.ModelChoiceField(label=_('Handedness'),
+                                                           queryset=FieldChoice.objects.filter(field='Handedness').order_by(
+                                                                   'machine_value'),
+                                                           widget=forms.Select(attrs=ATTRS_FOR_FORMS),
+                                                           required=False)
+        self.fields['domhndsh'] = forms.ModelChoiceField(label=_('Strong Hand'),
+                                                   queryset=Handshape.objects.all().order_by(
+                                                            'machine_value'),
+                                                    widget=forms.Select(attrs=ATTRS_FOR_FORMS),
+                                                    required=False)
+        self.fields['subhndsh'] = forms.ModelChoiceField(label=_('Weak Hand'),
+                                                         queryset=Handshape.objects.all().order_by(
+                                                             'machine_value'),
+                                                         widget=forms.Select(attrs=ATTRS_FOR_FORMS),
+                                                         required=False)
+
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = PhonologicalVariationForm()
+        if obj is not None:
+            instance = PhonologicalVariation.objects.get(pk=obj.pk)
+            gloss = Gloss.objects.get(pk=instance.gloss.id)
+        return form
+
+
+class PhonologicalVariationAdmin(admin.ModelAdmin):
+
+    model = PhonologicalVariation
+    form = PhonologicalVariationForm
+    list_display = ("gloss", "variation", "handedness", "domhndsh", "subhndsh", "locprim")
+    readonly_fields = ['gloss']
+
+    def has_add_permission(self, request):
+        return False
+
+
 admin.site.register(Dialect, DialectAdmin)
 admin.site.register(SignLanguage, SignLanguageAdmin)
 admin.site.register(Gloss, GlossAdmin)
+admin.site.register(PhonologicalVariation, PhonologicalVariationAdmin)
 admin.site.register(Morpheme, GlossAdmin)
 admin.site.register(Keyword, KeywordAdmin)
 admin.site.register(FieldChoice, FieldChoiceAdmin)
@@ -1479,6 +1721,7 @@ admin.site.register(DeletedGlossOrMedia, DeletedGlossOrMediaAdmin)
 admin.site.register(UserProfile)
 admin.site.register(Affiliation, AffiliationAdmin)
 admin.site.register(AffiliatedUser, AffiliatedUserAdmin)
+admin.site.register(SignbankAPIToken, SignbankAPITokenAdmin)
 
 admin.site.register(Language, LanguageAdmin)
 admin.site.register(Dataset, DatasetAdmin)

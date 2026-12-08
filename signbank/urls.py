@@ -10,7 +10,6 @@ import signbank.pages.views
 import signbank.dictionary.urls
 import signbank.feedback.urls
 import signbank.feedback.views
-import signbank.attachments.urls
 import signbank.video.urls
 import signbank.registration.urls
 import django.contrib.admindocs.urls
@@ -37,15 +36,12 @@ if settings.SHOW_NUMBERSIGNS:
 else:
     numbersigns_view = TemplateView.as_view(template_name='numbersigns/underconstruction.html')
 
-import debug_toolbar
-
 urlpatterns = [
 
     re_path(r'^$', signbank.pages.views.page, name='root_page'),
 
     re_path(r'^dictionary/', include(signbank.dictionary.urls)),
     re_path(r'^feedback/', include(signbank.feedback.urls)),
-    re_path(r'^attachments/', include(signbank.attachments.urls)),
     re_path(r'^video/', include(signbank.video.urls)),
 
     re_path(r'^image/upload/', add_image),
@@ -72,17 +68,17 @@ urlpatterns = [
     re_path(r'^signs/import_csv_lemmas/$', signbank.dictionary.views.import_csv_lemmas, name='import_csv_lemmas'),
     re_path(r'^signs/senses/search/$', SenseListView.as_view(), name='senses_search'),
     re_path(r'^signs/annotatedgloss/search/$', AnnotatedGlossListView.as_view(), name='annotatedgloss_search'),
-    re_path(r'^analysis/homonyms/$', HomonymListView.as_view(), name='admin_homonyms_list'),
-    re_path(r'^ajax/homonyms/(?P<gloss_id>.*)/$', signbank.dictionary.adminviews.homonyms_ajax_complete,
+    re_path(r'^analysis/homonyms/$', login_required(HomonymListView.as_view()), name='admin_homonyms_list'),
+    re_path(r'^ajax/homonyms/(?P<gloss_id>.*)/$', login_required(signbank.dictionary.adminviews.homonyms_ajax_complete),
                       name='homonyms_complete'),
-    re_path(r'^ajax/minimalpairs/(?P<gloss_id>.*)/$', signbank.dictionary.adminviews.minimalpairs_ajax_complete,
+    re_path(r'^ajax/minimalpairs/(?P<gloss_id>.*)/$', login_required(signbank.dictionary.adminviews.minimalpairs_ajax_complete),
                       name='minimalpairs_complete'),
-    re_path(r'^analysis/minimalpairs/$', MinimalPairsListView.as_view(), name='admin_minimalpairs_list'),
-    re_path(r'^analysis/frequencies/$', FrequencyListView.as_view(), name='admin_frequency_list'),
-    re_path(r'^analysis/queries/$', QueryListView.as_view(), name='admin_query_list'),
-    re_path(r'^analysis/search_history/$', SearchHistoryView.as_view(), name='admin_search_history'),
-    re_path(r'^analysis/toggle_view/$', ToggleListView.as_view(), name='admin_toggle_list'),
-    re_path(r'^analysis/batch_edit_view/$', BatchEditView.as_view(), name='admin_batch_edit_view'),
+    re_path(r'^analysis/minimalpairs/$', login_required(MinimalPairsListView.as_view()), name='admin_minimalpairs_list'),
+    re_path(r'^analysis/frequencies/$', login_required(FrequencyListView.as_view()), name='admin_frequency_list'),
+    re_path(r'^analysis/queries/$', login_required(QueryListView.as_view()), name='admin_query_list'),
+    re_path(r'^analysis/search_history/$', login_required(SearchHistoryView.as_view()), name='admin_search_history'),
+    re_path(r'^analysis/toggle_view/$', login_required(ToggleListView.as_view()), name='admin_toggle_list'),
+    re_path(r'^analysis/batch_edit_view/$', login_required(BatchEditView.as_view()), name='admin_batch_edit_view'),
 
     re_path(r'^signs/recently_added/$', login_required(RecentGlossListView.as_view()),
             name='recently_added_glosses'),
@@ -148,6 +144,5 @@ urlpatterns = [
     re_path(r'^update/metadata/', signbank.dictionary.update.upload_metadata, name='upload_metadata'),
     re_path(r'^update/dataset_eafs/', signbank.dictionary.update.upload_eaf_files, name='upload_eaf_files'),
     re_path(r'^update/remove_eaf_files/', signbank.dictionary.update.remove_eaf_files, name='remove_eaf_files'),
-                re_path(r'^__debug__/', include(debug_toolbar.urls)),
     re_path(r'^update/expiry/', signbank.dictionary.update.update_expiry, name='update_expiry'),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

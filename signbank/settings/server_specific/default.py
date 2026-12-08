@@ -42,6 +42,9 @@ DATABASES = {'default':
 # Where to store various kinds of metadata not in a table
 METADATA_LOCATION = 'metadata.csv'
 
+# Relative to WRITABLE_FOLDER, or an absolute path to the export from migration 0110.
+MYSQL_EXPORT_DIRECTORY = ROOT + WRITABLE_FOLDER + '/database/mysql_export'
+
 # Video software to use to get the middle frame
 FFMPEG_PROGRAM = "ffmpeg"
 
@@ -153,7 +156,7 @@ FIELDS['handshape'] = ['hsNumSel','hsFingSel','hsFingSel2','hsFingConf','hsFingC
 
 FIELDS['publication'] = ['inWeb', 'isNew']
 
-FIELDS['properties'] = ['hasvideo', 'hasnmevideo', 'hasothermedia', 'hasmultiplesenses', 'hasannotatedsentences',
+FIELDS['properties'] = ['hasphonologicalvariations', 'hasvideo', 'hasnmevideo', 'hasothermedia', 'hasmultiplesenses', 'hasannotatedsentences',
                         'definitionRole', 'definitionContains', 'defspublished',
                         'createdBy', 'createdAfter', 'createdBefore',
                         'tags', 'excludeFromEcv']
@@ -293,6 +296,13 @@ USE_FIELD_CHOICE_FOREIGN_KEY = True
 # Gloss fields used in the API
 API_FIELDS = ['idgloss']
 
+# Maximum number of API requests per hour per token, used when a token has no rate limit of its own.
+# None means unlimited. Tokens created by users on their profile page can only lower this limit.
+API_TOKEN_DEFAULT_RATE_LIMIT = None
+
+# Manual for the API, linked from the API token section of the user profile. Leave empty to hide the link.
+API_MANUAL_URL = 'https://signbank.github.io/Global-signbank/'
+
 # How long will new glosses be considered new?
 import datetime
 RECENTLY_ADDED_SIGNS_PERIOD = datetime.timedelta(days=90)
@@ -347,3 +357,6 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 15728640 # 15 MB
 
 WORDNET_USERNAME = 'Spongebob Squarepants'
 WORDNET_PASSWORD = 'SecretSpongebobPassword'
+
+SELECT2_JS = '4.0.13'
+SELECT2_CSS = '4.0.13'

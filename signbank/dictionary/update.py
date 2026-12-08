@@ -4,24 +4,23 @@ import re
 import datetime as DT
 import urllib.parse
 import magic
-import subprocess
 
 from django.http import (HttpResponse, HttpResponseRedirect, HttpResponseForbidden, HttpResponseBadRequest,
-                         JsonResponse, Http404)
+                         JsonResponse)
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
-from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned, ValidationError, PermissionDenied
+from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned, PermissionDenied
 from django.core.files import File
 from django.contrib.auth.decorators import permission_required
 from django.views.decorators.http import require_http_methods
-from django.db.models.fields import BooleanField, IntegerField
-from django.forms.models import ModelChoiceField
-from django.forms.utils import ValidationError
-from django.db import DatabaseError, IntegrityError
+from django.db.models.fields import BooleanField, IntegerField, CharField, TextField
+from django.db.models import ForeignKey, Model
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils.timezone import get_current_timezone
 from django.contrib import messages
 from django.contrib.auth.models import Group
-from django.utils.translation import gettext_lazy as _, activate, override, gettext
+from django.utils.translation import gettext, gettext_lazy
 from django.db.transaction import atomic, TransactionManagementError
 from django.contrib.auth.models import User
 
@@ -39,29 +38,28 @@ from signbank.settings.server_specific import (WRITABLE_FOLDER, PREFIX_URL, USE_
                                                OTHER_MEDIA_DIRECTORY, MORPHEME_DISPLAY_FIELDS,
                                                DATASET_METADATA_DIRECTORY, DATASET_EAF_DIRECTORY,
                                                GUARDED_GLOSS_DELETE, GUARDED_MORPHEME_DELETE,
-                                               FIELDS, HANDSHAPE_ETYMOLOGY_FIELDS, HANDEDNESS_ARTICULATION_FIELDS)
+                                               FIELDS)
 from signbank.dictionary.models import (Dataset, SignLanguage, Dialect, Gloss, Morpheme, Handshape,
                                         GlossSense, Sense, SenseTranslation, Translation, Keyword,
                                         Relation, RelationToForeignSign, BlendMorphology, MorphologyDefinition,
                                         Language, LemmaIdgloss, AnnotationIdglossTranslation, Definition,
                                         FieldChoice, FieldChoiceForeignKey, OtherMedia,
-                                        SemanticField, SemanticFieldTranslation,
+                                        SemanticField, SemanticFieldTranslation, PHONOLOGY_FIELDS_UPDATES,
                                         DerivationHistory, AnnotatedSentence, AnnotatedSentenceTranslation,
-                                        ExampleSentence, ExampleSentenceTranslation,
+                                        ExampleSentence, ExampleSentenceTranslation, get_default_annotationidglosstranslation,
                                         Affiliation, AffiliatedUser, AffiliatedGloss, SearchHistory,
                                         GlossRevision, SenseExamplesentence, SimultaneousMorphologyDefinition,
                                         AnnotatedSentenceSource, AnnotatedSentenceContext, UserProfile, QueryParameter,
-                                        get_default_language_id, GlossProvenance)
+                                        get_default_language_id, GlossProvenance, PhonologicalVariation)
 from signbank.dictionary.forms import (RelationForm, VariantsForm, RelationToForeignSignForm, GlossBlendForm,
-                                       GlossCreateForm, DefinitionForm, GlossMorphemeForm, GlossMorphologyForm,
-                                       MorphemeCreateForm, LemmaCreateForm, AffiliationUpdateForm, OtherMediaForm,
-                                       CSVMetadataForm, EAFFilesForm, FieldChoiceColorForm,
-                                       SemanticFieldColorForm, HandshapeColorForm, DerivationHistoryColorForm,
-                                       TagUpdateForm, LemmaUpdateForm, GlossProvenanceForm)
+                                       DefinitionForm, GlossMorphemeForm, GlossMorphologyForm,
+                                       MorphemeCreateForm, LemmaCreateForm, AffiliationUpdateForm,
+                                       CSVMetadataForm, EAFFilesForm,
+                                       TagUpdateForm, LemmaUpdateForm)
 from signbank.dictionary.translate_choice_list import machine_value_to_translated_human_value
 from signbank.dictionary.context_data import get_selected_datasets
 
-from signbank.tools import (gloss_from_identifier, get_default_annotationidglosstranslation,
+from signbank.tools import (gloss_from_identifier,
     copy_missing_lemmaidglosstranslation_from_annotationidglosstranslation, generate_tabbed_text_response,
                             update_boolean_checkbox, add_gloss_update_to_revision_history)
 from signbank.frequency import document_identifiers_from_paths, documents_paths_dictionary
@@ -81,7 +79,7 @@ from signbank.dictionary.update_glosses import (mapping_toggle_relOriLoc, mappin
                                                 batch_edit_create_sense)
 from signbank.dictionary.batch_edit import batch_edit_update_gloss, create_empty_sense
 from signbank.dictionary.adminviews import show_warning
-from signbank.relation_tools import ensure_synonym_transitivity, remove_transitive_synonym
+from signbank.relation_tools import ensure_synonym_transitivity
 
 
 # this method is called as dictionary:add_gloss from the template for /signs/add/
@@ -297,7 +295,7 @@ def add_gloss(request):
                                                                                  gloss=gloss)
         if 'videofile' in OBLIGATORY_FIELDS:
             gloss.add_video(request.user, obligatory_fields_dict['videofile'], False)
-    except (ValidationError, TypeError, Keyword) as e:
+    except (ValueError, ValidationError, TypeError, Keyword) as e:
         feedback_message = getattr(e, 'message', repr(e))
         if new_lemma:
             lemmaidgloss.delete()
@@ -305,7 +303,130 @@ def add_gloss(request):
         return show_warning(request, feedback_message, selected_datasets)
 
     # new gloss created successfully, go to GlossDetailView
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.pk}))
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def add_phonological_variation(request, glossid):
+    """Create a new phonological variation for a gloss"""
+
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+
+    qs = PhonologicalVariation.objects.filter(gloss=gloss)
+
+    highest_variation = 1 if not qs.count() else max([phonological_variation.variation for phonological_variation in qs])
+    new_variation_data = dict()
+    new_variation_data['variation'] = highest_variation+1
+    new_variation = PhonologicalVariation(gloss=gloss, **new_variation_data)
+
+    for field in FIELDS['phonology']:
+        setattr(new_variation, field, getattr(gloss, field))
+    new_variation.save()
+    gloss.lastUpdated = DT.datetime.now(tz=get_current_timezone())
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def delete_phonological_variation(request, variationid):
+    """Delete a phonological variation for a gloss"""
+
+    variation = get_object_or_404(PhonologicalVariation, id=variationid)
+    gloss = variation.gloss
+    variation.delete()
+
+    revised_variations = PhonologicalVariation.objects.filter(gloss=gloss)
+    for inx, variant in enumerate(revised_variations, 2):
+        variant.variation = inx
+        variant.save()
+
+    gloss.lastUpdated = DT.datetime.now(tz=get_current_timezone())
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def add_phonological_variation_video(request, variationid):
+
+    variation = get_object_or_404(PhonologicalVariation, id=variationid)
+    gloss = variation.gloss
+    vfile = request.FILES.get('videofile') or request.POST.get('videofile')
+    if not vfile:
+        messages.add_message(request, messages.ERROR, gettext("A video file is required."))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.pk}))
+
+    variation.add_video(request.user, vfile)
+
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.pk}))
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def make_phonological_variation_be_primary(request, variationid):
+    """Make a phonological variation be thw primary gloss"""
+
+    variation = get_object_or_404(PhonologicalVariation, id=variationid)
+    gloss = variation.gloss
+
+    for field in FIELDS['phonology']:
+        variation_value = getattr(variation, field)
+        gloss_value = getattr(gloss, field)
+        setattr(variation, field, gloss_value)
+        setattr(gloss, field, variation_value)
+
+    with transaction.atomic():
+        gloss.save()
+        variation.save()
+
+    return JsonResponse({'success': True}, status=200)
+
+
+def get_gloss_update_human_readable_value_dict(request):
+
+    value_dict = dict()
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        value = request.POST.get(field, '')
+        value_dict[field] = value.strip() if isinstance(value, str) else value
+    return value_dict
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_phonology(request, glossid):
+    """Update the phonology of a gloss"""
+
+    gloss = get_object_or_404(Gloss, id=glossid)
+    gloss_variations = PhonologicalVariation.objects.filter(gloss=gloss).order_by('variation')
+    variations_by_id = {str(variation.pk): variation for variation in gloss_variations }
+    variations_by_order = {variation.variation: variation for variation in gloss_variations }
+    value_dict = get_gloss_update_human_readable_value_dict(request)
+    value_dict_per_variant = dict()
+    for field_pattern, value in value_dict.items():
+        if re.search(r'_(\d+)$', field_pattern):
+            field, variantid = field_pattern.rsplit('_', 1)
+            variant = variations_by_id[variantid]
+            if variant.variation not in value_dict_per_variant.keys():
+                value_dict_per_variant[variant.variation] = dict()
+            value_dict_per_variant[variant.variation][field] = value
+        else:
+            field, variantid = field_pattern, 1
+            if 1 not in value_dict_per_variant.keys():
+                value_dict_per_variant[1] = dict()
+            value_dict_per_variant[1][field] = value
+    for variation in value_dict_per_variant.keys():
+        args = value_dict_per_variant[variation]
+        if variation == 1:
+            gloss.update_phonology(**args)
+        else:
+            variant = variations_by_order[variation]
+            variant.update_phonology(**args)
+
+    return JsonResponse({'success': True}, status=200)
 
 
 @require_http_methods(["POST"])
@@ -351,9 +472,9 @@ def update_examplesentence(request, examplesentenceid):
 
         # Check if input was not empty and if both sentences already existed together
         if len(vals) == 0 or vals == examplesentence.get_examplestc_translations_dict_without():
-            messages.add_message(request, messages.INFO, _('This example sentence was not changed.'))
+            messages.add_message(request, messages.INFO, gettext_lazy('This example sentence was not changed.'))
             return HttpResponseRedirect(
-                reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}) + '?edit')
+                reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}))
 
         # Update the examplesentence with examplesentencetranslations
         for dataset_language in dataset_languages:
@@ -384,7 +505,7 @@ def update_examplesentence(request, examplesentenceid):
             revision.save()
 
     return HttpResponseRedirect(
-        reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}) + '?edit')
+        reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}))
 
 
 @require_http_methods(["POST"])
@@ -414,9 +535,9 @@ def create_examplesentence(request, senseid):
 
     # Check if input was not empty and if both sentences already existed together
     if len(vals) == 0:
-        messages.add_message(request, messages.ERROR, _('No input sentence given.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('No input sentence given.'))
         return HttpResponseRedirect(
-            reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}) + '?edit')
+            reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}))
 
     with atomic():
         stype = FieldChoice.objects.filter(field='SentenceType').get(machine_value=request.POST['sentenceType'])
@@ -440,7 +561,7 @@ def create_examplesentence(request, senseid):
             revision.save()
 
     return HttpResponseRedirect(
-        reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}) + '?edit')
+        reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}))
 
 
 @require_http_methods(["POST"])
@@ -471,7 +592,7 @@ def delete_examplesentence(request, senseid):
         revision.save()
 
     return HttpResponseRedirect(
-        reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}) + '?edit')
+        reverse('dictionary:admin_gloss_view', kwargs={'pk': request.POST['glossid']}))
 
 
 def sort_sense(request, glossid, order, direction):
@@ -480,8 +601,8 @@ def sort_sense(request, glossid, order, direction):
     gloss_senses_matching_order = GlossSense.objects.filter(gloss=gloss, order=order).count()
     if gloss_senses_matching_order != 1:
         print('sort_sense: multiple or no match for order: ', glossid, str(order))
-        messages.add_message(request, messages.ERROR, _('Could not sort this sense.'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('Could not sort this sense.'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     glosssense = GlossSense.objects.get(gloss=gloss, order=order)
     swaporder = 0
@@ -490,7 +611,7 @@ def sort_sense(request, glossid, order, direction):
     elif direction == "down":
         swaporder = order + 1
     else:
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     try:
         glosssensetoswap = GlossSense.objects.get(gloss=gloss, order=swaporder)
@@ -502,9 +623,9 @@ def sort_sense(request, glossid, order, direction):
         reorder_translations(glosssense, swaporder)
     except (ObjectDoesNotExist, MultipleObjectsReturned, DatabaseError, TransactionManagementError):
         print('sort_sense ', direction.upper(), ': multiple or no match for order: ', glossid, str(swaporder))
-        messages.add_message(request, messages.ERROR, _('Could not sort this sense.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Could not sort this sense.'))
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
 
 def sort_examplesentence(request, senseid, glossid, order, direction):
@@ -522,7 +643,7 @@ def sort_examplesentence(request, senseid, glossid, order, direction):
     elif direction == "down":
         swaporder = order + 1
     else:
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     try:
         senseexamplesentencetoswap = SenseExamplesentence.objects.get(sense=sense, order=swaporder)
@@ -532,9 +653,9 @@ def sort_examplesentence(request, senseid, glossid, order, direction):
         senseexamplesentencetoswap.save()
     except (ObjectDoesNotExist, MultipleObjectsReturned, DatabaseError, TransactionManagementError):
         print('sort_examplesentence ', direction.upper(), ': multiple or no match for order: ', senseid, str(swaporder))
-        messages.add_message(request, messages.ERROR, _('Could not sort this examplesentence.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Could not sort this examplesentence.'))
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
 
 def add_sentence_video(request, glossid, examplesentenceid):
@@ -564,8 +685,8 @@ def update_sense(request, senseid):
     glossid = request.POST['glossid']
 
     if not request.user.has_perm('dictionary.change_sense'):
-        messages.add_message(request, messages.ERROR, _('Sense Update Not Allowed'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('Sense Update Not Allowed'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
     # Make a dict of new values
     gloss = Gloss.objects.all().get(id=glossid)
@@ -581,8 +702,8 @@ def update_sense(request, senseid):
 
     # Check if input given is empty
     if vals == {}:
-        messages.add_message(request, messages.ERROR, _('No keywords given for edited sense.'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('No keywords given for edited sense.'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     # Check if this sense changed at all
     sense = Sense.objects.get(id=senseid)
@@ -593,25 +714,25 @@ def update_sense(request, senseid):
     sensetranslation_dict = sense.get_sense_translations_dict_without_list()
 
     if sensetranslation_dict == vals:
-        messages.add_message(request, messages.ERROR, _('Sense did not change.'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('Sense did not change.'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     gloss_senses = GlossSense.objects.filter(gloss_id=gloss.id, sense=sense)
 
     if not gloss_senses.count():
-        messages.add_message(request, messages.ERROR, _('GlossSense not found for gloss.'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('GlossSense not found for gloss.'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
     if gloss_senses.count() > 1:
-        messages.add_message(request, messages.ERROR, _('GlossSense duplicate found for gloss.'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('GlossSense duplicate found for gloss.'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     # Check if sense already exists in this gloss
     for existing_sense in gloss.senses.all():
         if existing_sense == sense:
             continue
         if vals == existing_sense.get_sense_translations_dict_without_list():
-            messages.add_message(request, messages.ERROR, _('This sense was already in this gloss.'))
-            return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+            messages.add_message(request, messages.ERROR, gettext_lazy('This sense was already in this gloss.'))
+            return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     # Update sensetranslations
     this_sense_order = gloss_senses.first().order
@@ -709,8 +830,8 @@ def update_sense(request, senseid):
                              time=DT.datetime.now(tz=get_current_timezone()))
     revision.save()
 
-    messages.add_message(request, messages.INFO, _('Given sense was updated.'))
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?edit')
+    messages.add_message(request, messages.INFO, gettext_lazy('Given sense was updated.'))
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
 
 @require_http_methods(["POST"])
@@ -718,8 +839,8 @@ def create_sense(request, glossid):
     """View to create a sense model from the editable modal"""
 
     if not request.user.has_perm('dictionary.add_sense'):
-        messages.add_message(request, messages.ERROR, _('Sense Creation Not Allowed'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('Sense Creation Not Allowed'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
     # Make a dict of new values
     gloss = Gloss.objects.get(id=glossid, archived=False)
@@ -738,14 +859,14 @@ def create_sense(request, glossid):
 
     # Check if input given is empty
     if vals == {}:
-        messages.add_message(request, messages.ERROR, _('No keywords given for new sense.'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('No keywords given for new sense.'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
     # Check if sense already exists in this gloss
     for existing_sense in gloss.senses.all():
         if vals == existing_sense.get_sense_translations_dict_without_list():
-            messages.add_message(request, messages.ERROR, _('This sense was already in this gloss.'))
-            return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+            messages.add_message(request, messages.ERROR, gettext_lazy('This sense was already in this gloss.'))
+            return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
     # Make a new sense object
     sense = Sense.objects.create()
@@ -788,7 +909,7 @@ def create_sense(request, glossid):
                              time=DT.datetime.now(tz=get_current_timezone()))
     revision.save()
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
 
 @require_http_methods(["POST"])
@@ -796,8 +917,8 @@ def delete_sense(request, glossid):
     """View to delete a sense model from the editable modal"""
 
     if not request.user.has_perm('dictionary.delete_sense'):
-        messages.add_message(request, messages.ERROR, _('Sense Deletion Not Allowed'))
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+        messages.add_message(request, messages.ERROR, gettext_lazy('Sense Deletion Not Allowed'))
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
     sense = Sense.objects.get(id=request.POST['senseid'])
     gloss = Gloss.objects.get(id=glossid, archived=False)
@@ -844,7 +965,388 @@ def delete_sense(request, glossid):
                              time=DT.datetime.now(tz=get_current_timezone()))
     revision.save()
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}) + '?edit')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
+
+
+def get_gloss_non_empty_value_dict(request):
+    # this allows multiselect semantic fields
+    value_dict = dict()
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        if field in ['semField', 'semField[]']:
+            values = request.POST.getlist(field, [])
+            value_dict['semField'] = values
+        elif field in ['derivHist', 'derivHist[]']:
+            values = request.POST.getlist(field, [])
+            value_dict['derivHist'] = values
+        elif field in ['dialect', 'dialect[]']:
+            values = request.POST.getlist(field)
+            value_dict['dialect'] = values
+        else:
+            value = request.POST.get(field, '')
+            if not value:
+                continue
+            value_dict[field] = value.strip() if isinstance(value, str) else value
+    return value_dict
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def edit_gloss_save(request, glossid):
+    """Update the non-phonology fields of a gloss"""
+
+    gloss = get_object_or_404(Gloss, id=glossid)
+    value_dict = get_gloss_non_empty_value_dict(request)
+    for field, value in value_dict.items():
+        if field in ['semField', 'semField[]']:
+            gloss.semField.clear()
+            if value == ['None']:
+                continue
+            for semField_machine_value in value:
+                semField = SemanticField.objects.get(machine_value=semField_machine_value)
+                gloss.semField.add(semField)
+            continue
+        if field in ['derivHist', 'derivHist[]']:
+            gloss.derivHist.clear()
+            if value == ['None']:
+                continue
+            for derivHist_machine_value in value:
+                derivHist = DerivationHistory.objects.get(machine_value=derivHist_machine_value)
+                gloss.derivHist.add(derivHist)
+            continue
+        if field in ['dialect', 'dialect[]']:
+            gloss.dialect.clear()
+            if value == ['None']:
+                continue
+            for dialect_machine_value in value:
+                dialect = Dialect.objects.get(id=dialect_machine_value)
+                gloss.dialect.add(dialect)
+            continue
+        if field not in Gloss.get_field_names():
+            continue
+        internal_field = Gloss.get_field(field)
+        original_internal_value = getattr(gloss, field)
+        if isinstance(internal_field, FieldChoiceForeignKey):
+            new_value = FieldChoice.objects.get(field=internal_field.field_choice_category, machine_value=int(value))
+            if new_value.machine_value == original_internal_value:
+                continue
+            setattr(gloss, field, new_value)
+        elif isinstance(internal_field, ForeignKey) and internal_field.related_model == Handshape:
+            new_value = Handshape.objects.get(machine_value=int(value))
+            if new_value.machine_value == original_internal_value:
+                continue
+            setattr(gloss, field, new_value)
+        elif isinstance(internal_field, BooleanField):
+            if field in ['inWeb', 'isNew', 'excludeFromEcv']:
+                boolean_value = {'0': False, '1': True}[value]
+                if boolean_value == original_internal_value:
+                    continue
+                setattr(gloss, field, boolean_value)
+            else:
+                print('edit_gloss_save not implemented for Boolean field ', field)
+        elif isinstance(internal_field, CharField) or isinstance(internal_field, TextField):
+            value = value.strip()
+            setattr(gloss, field, value)
+        else:
+            print('edit_gloss_save not implemented for field name ', field, ' with internal type ', internal_field)
+    gloss.save()
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_lemma(request, glossid):
+
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    new_lemma_pk = request.POST.get('new_lemma_pk', '')
+
+    lemma_gloss_group = False
+    lemma_group_string = gloss.idgloss
+    other_glosses_in_lemma_group = Gloss.objects.filter(
+        lemma__lemmaidglosstranslation__text__iexact=lemma_group_string).count()
+    if other_glosses_in_lemma_group > 1:
+        lemma_gloss_group = True
+
+    # Set new lemma obtained from lemma lookahead in the Gloss Edit template
+    try:
+        lemma = LemmaIdgloss.objects.get(pk=new_lemma_pk)
+    except ObjectDoesNotExist:
+        error_message = gettext("The specified lemma does not exist.")
+        return JsonResponse({'error': error_message}, status=400)
+
+    if gloss.lemma.dataset != lemma.dataset:
+        error_message = gettext("The dataset of the gloss is not the same as that of the lemma.")
+        return JsonResponse({'error': error_message}, status=400)
+
+    gloss.lemma = lemma
+    gloss.save(update_fields=['lemma'])
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_annotation(request, glossid):
+
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    language_code_2char = request.POST.get('language_code_2char', '')
+    value = request.POST.get('value', '')
+    if not isinstance(value, str):
+        error_message = gettext("The translation text must be a string.")
+        return JsonResponse({'error': error_message}, status=400)
+    annotation_text = value.strip()
+
+    try:
+        language = Language.objects.get(language_code_2char=language_code_2char)
+    except (ObjectDoesNotExist, MultipleObjectsReturned):
+        # the language does not exist
+        error_message = gettext("The translation language does not exist.")
+        return JsonResponse({'error': error_message}, status=400)
+
+    if not value:
+        # don't allow user to set Annotation ID Gloss to empty
+        error_message = gettext("The annotation for the translation language cannot be empty.")
+        return JsonResponse({'error': error_message}, status=400)
+
+    try:
+        annotation_idgloss_translation = AnnotationIdglossTranslation.objects.get(gloss=gloss, language=language)
+    except ObjectDoesNotExist:
+        # create an empty annotation for this gloss and language
+        annotation_idgloss_translation = AnnotationIdglossTranslation(gloss=gloss, language=language)
+
+    original_text = annotation_idgloss_translation.text
+    annotation_idgloss_translation.text = annotation_text
+    try:
+        annotation_idgloss_translation.save()
+    except ValidationError as e:
+        error_message = getattr(e, 'message', repr(e))
+        return JsonResponse({'error': error_message}, status=400)
+
+    add_gloss_update_to_revision_history(request.user, gloss, 'annotation_'+language_code_2char, original_text, annotation_text)
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_nmevideo(request, glossid, nmevideoid):
+    """Update the GlossVideoNME"""
+
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    nmevideo = get_object_or_404(GlossVideoNME, id=nmevideoid)
+
+    value_dict = {}
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        value_dict[field] = request.POST.get(field, '')
+
+    for field, value in value_dict.items():
+        if field.startswith('nmevideo_description_'):
+            nmevideoid_language_code_2char = field[len('nmevideo_description_'):]
+            strnmevideoid, language_code_2char = nmevideoid_language_code_2char.split('_')
+            if nmevideoid != strnmevideoid:
+                continue
+            language = Language.objects.filter(language_code_2char=language_code_2char).first()
+            value = value.strip()
+            try:
+                description = GlossVideoDescription.objects.get(nmevideo=nmevideo, language=language)
+            except ObjectDoesNotExist:
+                # if no description object exists yet, create it
+                description = GlossVideoDescription.objects.create(nmevideo=nmevideo, language=language)
+            description.text = value
+            description.save()
+        elif field.startswith('nmevideo_offset_'):
+            strnmevideoid = field[len('nmevideo_offset_'):]
+            if nmevideoid != strnmevideoid:
+                continue
+            new_offset = int(value)
+            existing_nmevideos = GlossVideoNME.objects.filter(gloss=gloss).exclude(id=int(nmevideoid))
+            existing_offsets = [nmev.offset for nmev in existing_nmevideos]
+            if new_offset in existing_offsets or new_offset == nmevideo.offset:
+                continue
+            # also change the offset of perspective videos
+            nme_objects_with_same_offset = GlossVideoNME.objects.filter(gloss=gloss, offset=nmevideo.offset)
+            for nmev in nme_objects_with_same_offset:
+                nmev.offset = new_offset
+                # the save will move the file on disk
+                nmev.save(update_fields=['offset'])
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_note(request, glossid, definitionid):
+    """Update one of the definition fields"""
+
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    definition = get_object_or_404(Definition, id=definitionid)
+
+    value_dict = {}
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        value = request.POST.get(field, '')
+        if not value:
+            continue
+        value_dict[field] = value.strip() if isinstance(value, str) else value
+
+    changes_done = []
+    for field, value in value_dict.items():
+        what, _ = field.split('_')
+        if what == 'note-definition':
+            original_value = definition.note_text()
+            definition.text = value
+            definition.save()
+            changes_done.append((field, original_value, definition.note_text()))
+        elif what == 'note-definitioncount':
+            original_value = str(definition.count)
+            definition.count = int(value)
+            definition.save()
+            changes_done.append((field, original_value, str(definition.count)))
+        elif what == 'note-definitionpub':
+            original_value = str(definition.published)
+            if not request.user.has_perm('dictionary.can_publish'):
+                continue
+            boolean_value = {'0': False, '1': True}[value]
+            definition.published = boolean_value
+            definition.save()
+            changes_done.append((field, original_value, str(definition.published)))
+        elif what == 'note-definitionrole':
+            original_value = definition.role.name if definition.role else ''
+            definition.role = FieldChoice.objects.get(field='NoteType', machine_value=int(value))
+            definition.save()
+            changes_done.append((field, original_value, definition.role.name))
+    for field, original_human_value, new_history_value in changes_done:
+        add_gloss_update_to_revision_history(request.user, gloss, field, original_human_value, new_history_value)
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_foreignrelation(request, glossid, foreignrelationid):
+    """Update one of the relations for this gloss"""
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    foreignrelation = get_object_or_404(RelationToForeignSign, id=foreignrelationid)
+
+    value_dict = {}
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        value = request.POST.get(field, '')
+        if not value:
+            continue
+        value_dict[field] = value.strip() if isinstance(value, str) else value
+
+    changes_done = []
+    for field, value in value_dict.items():
+        what, _ = field.split('_')
+        what = what.replace('-', '_')
+
+        if what == 'foreignrelation_loan':
+            original_value = str(foreignrelation.loan)
+            if not request.user.has_perm('dictionary.can_publish'):
+                continue
+            boolean_value = {'0': False, '1': True}[value]
+            foreignrelation.loan = boolean_value
+            foreignrelation.save()
+            changes_done.append((field, original_value, str(foreignrelation.loan)))
+        elif what == 'foreignrelation_other_lang':
+            original_value = foreignrelation.other_lang_text()
+            foreignrelation.other_lang = value
+            foreignrelation.save()
+            changes_done.append((field, original_value, foreignrelation.other_lang_text()))
+        elif what == 'foreignrelation_other_lang_gloss':
+            original_value = foreignrelation.other_lang_gloss_text()
+            foreignrelation.other_lang_gloss = value
+            foreignrelation.save()
+            changes_done.append((field, original_value, foreignrelation.other_lang_gloss_text()))
+
+    for field, original_human_value, new_history_value in changes_done:
+        add_gloss_update_to_revision_history(request.user, gloss, field, original_human_value, new_history_value)
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_provenance(request, glossid, provenanceid):
+    """Update one of the provenance fields"""
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    provenance = get_object_or_404(GlossProvenance, id=provenanceid)
+
+    value_dict = {}
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        value = request.POST.get(field, '')
+        if not value:
+            continue
+        value_dict[field] = value.strip() if isinstance(value, str) else value
+
+    changes_done = []
+    for field, value in value_dict.items():
+        (what, provid) = field.split('_')
+        if what == 'provenancedescription':
+            original_value = provenance.provenance_text()
+            provenance.description = value
+            provenance.save()
+            changes_done.append((field, original_value, provenance.description))
+        elif what == 'provenancemethod':
+            original_value = provenance.get_method_display()
+            provenance.method = FieldChoice.objects.get(field='Provenance', machine_value=int(value))
+            provenance.save()
+            changes_done.append((field, original_value, provenance.method.name))
+
+    for field, original_human_value, new_history_value in changes_done:
+        add_gloss_update_to_revision_history(request.user, gloss, field, original_human_value, new_history_value)
+
+    return JsonResponse({'success': True}, status=200)
+
+
+@require_http_methods(["POST"])
+@permission_required('dictionary.change_gloss')
+def update_gloss_othermedia(request, glossid, othermediaid):
+    """Update one of the other media fields"""
+    gloss = get_object_or_404(Gloss, id=glossid, archived=False)
+    othermedia = get_object_or_404(OtherMedia, id=othermediaid)
+
+    value_dict = {}
+    for field in request.POST.keys():
+        if field == 'csrfmiddlewaretoken':
+            continue
+        value = request.POST.get(field, '')
+        if not value:
+            continue
+        value_dict[field] = value.strip() if isinstance(value, str) else value
+
+    changes_done = []
+    for field, value in value_dict.items():
+        (what, om_id) = field.split('_')
+        what = what.replace('-', '_')
+        if what == 'other_media_description':
+            original_value = othermedia.description_text()
+            othermedia.description = value
+            othermedia.save()
+            changes_done.append((field, original_value, othermedia.description))
+        elif what == 'other_media_alternative_gloss':
+            original_value = othermedia.alternative_gloss
+            othermedia.alternative_gloss = value
+            othermedia.save()
+            changes_done.append((field, original_value, othermedia.alternative_gloss))
+        elif what == 'other_media_type':
+            original_value = othermedia.get_type_display()
+            othermedia.type = FieldChoice.objects.get(field='OtherMediaType', machine_value=int(value))
+            othermedia.save()
+            changes_done.append((field, original_value, othermedia.type.name))
+
+    for field, original_human_value, new_history_value in changes_done:
+        add_gloss_update_to_revision_history(request.user, gloss, field, original_human_value, new_history_value)
+
+    return JsonResponse({'success': True}, status=200)
 
 
 @require_http_methods(["POST"])
@@ -884,7 +1386,7 @@ def update_gloss(request, glossid):
     # field is a valid field
     # value is a valid value for field
 
-    fieldnames = FIELDS['main'] + FIELDS['phonology'] + FIELDS['semantics'] + ['inWeb', 'isNew', 'excludeFromEcv', 'release_information']
+    fieldnames = FIELDS['main'] + FIELDS['phonology'] + FIELDS['semantics'] + ['inWeb', 'isNew', 'excludeFromEcv', 'release_information', 'trigger']
     gloss_fields = [Gloss.get_field(fname) for fname in Gloss.get_field_names()]
     text_fields = [f.name for f in gloss_fields
                    if f.name in fieldnames and f.__class__.__name__ in ['CharField', 'TextField']]
@@ -893,7 +1395,7 @@ def update_gloss(request, glossid):
         if value != 'confirmed':
             # the confirmed value is a hidden field in the form in the template
             selected_datasets = get_selected_datasets(request)
-            feedback_message = _('Gloss deletion was not confirmed.')
+            feedback_message = gettext_lazy('Gloss deletion was not confirmed.')
             return show_warning(request, feedback_message, selected_datasets)
 
         # archive the gloss and redirect back to gloss list
@@ -902,7 +1404,7 @@ def update_gloss(request, glossid):
         if GUARDED_GLOSS_DELETE and related_objects:
             reverse_url = 'dictionary:admin_gloss_view'
             messages.add_message(request, messages.INFO,
-                                 _("GUARDED_GLOSS_DELETE is set to True. The gloss has relations to other glosses and was not deleted."))
+                                 gettext_lazy("GUARDED_GLOSS_DELETE is set to True. The gloss has relations to other glosses and was not deleted."))
             return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss.id}))
 
         gloss.archived = True
@@ -928,7 +1430,7 @@ def update_gloss(request, glossid):
 
     elif field.startswith('relation'):
 
-        return update_relation(gloss, field, value)
+        return update_relation(request.user, gloss, field, value)
 
     elif field.startswith('morphology-definition'):
 
@@ -966,7 +1468,7 @@ def update_gloss(request, glossid):
     elif field in ['excludeFromEcv', 'isNew', 'inWeb']:
 
         if field == 'inWeb' and not request.user.has_perm('dictionary.can_publish'):
-            return HttpResponseBadRequest(_("You do not have permission to publish glosses."), {'content-type': 'text/plain'})
+            return HttpResponseBadRequest(gettext_lazy("You do not have permission to publish glosses."), {'content-type': 'text/plain'})
 
         return update_boolean_checkbox(request.user, gloss, field, value)
 
@@ -987,11 +1489,11 @@ def update_gloss(request, glossid):
         try:
             lemma = LemmaIdgloss.objects.get(pk=value)
         except ObjectDoesNotExist:
-            messages.add_message(request, messages.ERROR, _("The specified lemma does not exist."))
+            messages.add_message(request, messages.ERROR, gettext_lazy("The specified lemma does not exist."))
             return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
         if gloss.lemma.dataset != lemma.dataset:
             messages.add_message(request, messages.ERROR,
-                                 _("The dataset of the gloss is not the same as that of the lemma."))
+                                 gettext_lazy("The dataset of the gloss is not the same as that of the lemma."))
             return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
         gloss.lemma = lemma
@@ -1009,7 +1511,7 @@ def update_gloss(request, glossid):
         except (ObjectDoesNotExist, MultipleObjectsReturned):
             # if the handshape field has not been set yet, it is set to the empty handshape object
             handshape = Handshape.objects.get(machine_value=0)
-        gloss.__setattr__(field, handshape)
+        setattr(gloss, field, handshape)
         gloss.save()
         newvalue = handshape.name
 
@@ -1023,7 +1525,7 @@ def update_gloss(request, glossid):
     elif field in text_fields:
         original_value = '' if original_value is None else original_value
         # clear stored value first in case of space characters
-        gloss.__setattr__(field, '')
+        setattr(gloss, field, '')
         gloss.save()
         if field in ['useInstr']:
             # get rid of hidden space characters, this is a text area field
@@ -1033,7 +1535,7 @@ def update_gloss(request, glossid):
             newvalue = ''
         else:
             newvalue = value.strip()
-        gloss.__setattr__(field, newvalue)
+        setattr(gloss, field, newvalue)
         gloss.save()
         add_gloss_update_to_revision_history(request.user, gloss, field, original_value, newvalue)
 
@@ -1067,7 +1569,7 @@ def update_gloss(request, glossid):
             original_value = False if original_value is None else original_value
             display_value = value
             boolean_value = (value in ['letter', 'number'])
-            gloss.__setattr__(field, boolean_value)
+            setattr(gloss, field, boolean_value)
             gloss.save()
             if original_value != boolean_value:
                 add_gloss_update_to_revision_history(request.user, gloss, field, str(original_value), display_value)
@@ -1105,14 +1607,14 @@ def update_gloss(request, glossid):
             fieldchoice = FieldChoice.objects.get(field=gloss_field.field_choice_category, machine_value=value)
         except (ObjectDoesNotExist, MultipleObjectsReturned):
             fieldchoice = FieldChoice.objects.get(field=gloss_field.field_choice_category, machine_value=0)
-        gloss.__setattr__(field, fieldchoice)
+        setattr(gloss, field, fieldchoice)
         gloss.save()
         newvalue = fieldchoice.name
 
     # Regular field updating
     else:
         # Alert: Note that if field is idgloss, the following code updates it
-        gloss.__setattr__(field, value)
+        setattr(gloss, field, value)
         gloss.save()
 
     if field in FIELDS['phonology']:
@@ -1220,11 +1722,11 @@ def update_lemma_idgloss(request, lemmaid):
     selected_datasets = get_selected_datasets(request)
     lemma = LemmaIdgloss.objects.filter(pk=int(lemmaid)).first()
     if not lemma:
-        feedback_message = _('The requested lemma does not exist.')
+        feedback_message = gettext_lazy('The requested lemma does not exist.')
         return show_warning(request, feedback_message, selected_datasets)
 
     if not lemma.dataset:
-        feedback_message = _('The requested lemma has no dataset.')
+        feedback_message = gettext_lazy('The requested lemma has no dataset.')
         return show_warning(request, feedback_message, selected_datasets)
 
     translation_languages = lemma.dataset.translation_languages.all()
@@ -1270,7 +1772,7 @@ def update_lemma_idgloss(request, lemmaid):
 
     try:
         form.save()
-        messages.add_message(request, messages.INFO, _("The changes to the lemma have been saved."))
+        messages.add_message(request, messages.INFO, gettext_lazy("The changes to the lemma have been saved."))
         if 'gloss' not in request_path or 'update' in request_path:
             # if the page that happened before this update was not Gloss Detail but was an "update" use "this_page"
             # rather than the request path, to make sure the lemma id was not navigated away by e.g., the scroll bar to a different lemma
@@ -1341,13 +1843,8 @@ def update_nmevideo(user, gloss, field, value):
         nme_objects_with_same_offset = GlossVideoNME.objects.filter(gloss=gloss, offset=nmevideo.offset)
         for nmev in nme_objects_with_same_offset:
             filename = os.path.basename(nmev.videofile.name)
-            filepath = nmev.videofile.path
-            nmev.reversion(revert=False)
-            log_entry = GlossVideoHistory(action="delete", gloss=gloss,
-                                          actor=user,
-                                          uploadfile=filename,
-                                          goal_location=filepath)
-            log_entry.save()
+            nmev.reversion()
+            add_gloss_update_to_revision_history(user, gloss, 'nmevideo_delete', filename, '')
         return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     else:
@@ -1362,7 +1859,7 @@ def update_perspectivevideo(user, gloss, field, value):
         perspvideo = GlossVideoPerspective.objects.get(id=int(perspvideoid))
         filename = os.path.basename(perspvideo.videofile.name)
         filepath = perspvideo.videofile.path
-        perspvideo.reversion(revert=False)
+        perspvideo.reversion()
         log_entry = GlossVideoHistory(action="delete", gloss=gloss,
                                       actor=user,
                                       uploadfile=filename,
@@ -1371,7 +1868,7 @@ def update_perspectivevideo(user, gloss, field, value):
         return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
     else:
-        print('unknown nme video update field: ', field)
+        print('unknown perspective video update field: ', field)
     return HttpResponse(value, {'content-type': 'text/plain'})
 
 
@@ -1491,45 +1988,98 @@ def update_derivationhistory(request, gloss, field, values):
     return HttpResponse(str(new_derivationhistory_value), {'content-type': 'text/plain'})
 
 
-# This function is called from the Gloss Details template when updating Relations to Other Signs
-def update_relation(gloss, field, value):
-    """Update one of the relations for this gloss"""
-    (what, relid) = field.split('_')
-    what = what.replace('-', '_')
+def add_new_relations_to_revision_history(user, rels):
+    for rel in rels:
+        relation_display = f'{rel.role_fk.name}:{get_default_annotationidglosstranslation(rel.target)}'
+        add_gloss_update_to_revision_history(user, rel.source, 'relation', '',
+                                             relation_display)
+
+
+def remove_transitive_synonym(user, rel):
+    assert isinstance(rel, Relation), "Not a Relation object."
 
     try:
-        rel = Relation.objects.get(id=relid)
+        synonym = FieldChoice.lookup('RelationRole', "Synonym")
+    except (ObjectDoesNotExist, MultipleObjectsReturned):
+        raise ValueError(gettext_lazy("FieldChoice for Synonym is not defined."))
+
+    transitive_synonyms = rel.target.get_synonyms()
+    trans_relations = []
+    for trans_gloss in transitive_synonyms:
+        relations_source = Relation.objects.filter(source=trans_gloss)
+        relations_target = Relation.objects.filter(target=trans_gloss)
+        trans_gloss_target_synonym = relations_source.filter(role_fk=synonym)
+        trans_gloss_source_synonym = relations_target.filter(role_fk=synonym)
+        for trans_rel in trans_gloss_target_synonym:
+            if trans_rel.target in trans_relations:
+                continue
+            if trans_rel.target != rel.target:
+                continue
+            trans_relations.append(trans_rel)
+        for trans_rel in trans_gloss_source_synonym:
+            if trans_rel.source in trans_relations:
+                continue
+            if trans_rel.source != rel.target:
+                continue
+            trans_relations.append(trans_rel)
+
+    for trans_rel in trans_relations:
+        relation_display = f'{trans_rel.role_fk.name}:{get_default_annotationidglosstranslation(trans_rel.target)}'
+        add_gloss_update_to_revision_history(user, trans_rel.source, 'relation', relation_display,
+                                             '')
+        trans_rel.delete()
+
+    rel.delete()
+
+
+# This function is called from the Gloss Details template when updating Relations to Other Signs
+def update_relation(user, gloss, field, value):
+    """Update one of the relations for this gloss"""
+
+    try:
+        synonym = FieldChoice.lookup('RelationRole', "Synonym")
+    except (ObjectDoesNotExist, MultipleObjectsReturned):
+        raise ValueError(gettext_lazy("FieldChoice for Synonym is not defined."))
+
+    (what, relid) = field.split('_')
+    what = what.replace('-', '_')
+    try:
+        rel = Relation.objects.get(id=int(relid))
     except ObjectDoesNotExist:
         return HttpResponseBadRequest("Bad Relation ID '%s'" % relid, {'content-type': 'text/plain'})
 
-    if not rel.source == gloss:
-        return HttpResponseBadRequest("Relation doesn't match gloss", {'content-type': 'text/plain'})
-
-    if what == 'relationdelete' and rel.role == 'synonym':
+    if what == 'relationdelete' and rel.role_fk == synonym:
         # special case for symmetric transitive relation
-        remove_transitive_synonym(rel)
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editrel')
+        remove_transitive_synonym(user, rel)
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
-    elif what == 'relationdelete':
+    if what == 'relationdelete':
         rel_source = rel.source
         rel_target = rel.target
-        rel_role = Relation.get_reverse_role(rel.role)
+        rel_role = rel.role_fk
+        rel_reverse_role = rel.get_reverse_role()
+
+        relation_display = f'{rel_role.name}:{get_default_annotationidglosstranslation(rel_target)}'
+        add_gloss_update_to_revision_history(user, rel_source, 'relation', relation_display,
+                                             '')
         rel.delete()
 
         # Also delete the reverse relation
         reverse_relations = Relation.objects.filter(source=rel_target, target=rel_source,
-                                                    role=rel_role)
+                                                    role_fk=rel_reverse_role)
         if reverse_relations.count() > 0:
             for revrel in reverse_relations:
+                relation_display = f'{rel_reverse_role.name}:{get_default_annotationidglosstranslation(rel_source)}'
+                add_gloss_update_to_revision_history(user, rel_target, 'relation', relation_display,
+                                                     '')
                 revrel.delete()
 
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editrel')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
     elif what == 'relationrole':
-        rel.role = value
+        rel.role_fk = value
         rel.save()
         newvalue = rel.get_role_display()
     elif what == 'relationtarget':
-
         target = gloss_from_identifier(value)
         if target:
             rel.target = target
@@ -1564,7 +2114,7 @@ def update_relationtoforeignsign(gloss, field, value):
 
     if what == 'relationforeign_delete':
         rel.delete()
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editrelforeign')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
     elif what == 'relationforeign_loan':
         rel.loan = value in ['Yes', 'yes', 'ja', 'Ja', '是', 'true', 'True', True, 1]
         rel.save()
@@ -1632,7 +2182,7 @@ def update_definition(request, gloss, field, value):
         original_value = defn.note_text()
         defn.delete()
         add_gloss_update_to_revision_history(request.user, gloss_or_morpheme, 'definitiondelete', original_value, '')
-        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}) + '?editdef')
+        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}))
 
     if what == 'definition':
         # update the definition
@@ -1655,9 +2205,9 @@ def update_definition(request, gloss, field, value):
 
         new_history_value = str(defn.published)
         if defn.published:
-            newvalue = _("Yes")
+            newvalue = gettext_lazy("Yes")
         else:
-            newvalue = _("No")
+            newvalue = gettext_lazy("No")
     elif what == 'definitionrole':
         defn.role = FieldChoice.objects.get(field='NoteType', machine_value=int(value))
         defn.save()
@@ -1694,7 +2244,7 @@ def update_other_media(gloss, field, value):
             os.remove(file_location)
         other_media.delete()
         return HttpResponseRedirect(reverse(reverse_url,
-                                            kwargs={'pk': gloss_or_morpheme.pk}) + '?editothermedia')
+                                            kwargs={'pk': gloss_or_morpheme.pk}))
 
     elif action_or_fieldname == 'other-media-type':
         # value is the (str) machine value of the Other Media Type from the choice list in the template
@@ -1723,35 +2273,59 @@ def add_relation(request):
         # fallback to the requesting page
         return HttpResponseRedirect('/')
 
-    role = form.cleaned_data['role']
+    role_input = form.cleaned_data['role_fk']
     sourceid = form.cleaned_data['sourceid']
     targetid = form.cleaned_data['targetid']
 
     try:
+        role = FieldChoice.objects.get(field='RelationRole', machine_value=role_input.machine_value)
+    except (ObjectDoesNotExist, MultipleObjectsReturned):
+        return HttpResponseBadRequest("ADD RELATION: FieldChoice is not defined.", {'content-type': 'text/plain'})
+
+    try:
         source = Gloss.objects.get(pk=int(sourceid), archived=False)
     except ObjectDoesNotExist:
-        return HttpResponseBadRequest("Source gloss not found.", {'content-type': 'text/plain'})
-
+        return HttpResponseBadRequest("ADD RELATION: Source gloss not found.", {'content-type': 'text/plain'})
     try:
         target = Gloss.objects.get(id=int(targetid), archived=False)
     except ObjectDoesNotExist:
-        return HttpResponseBadRequest("Target gloss not found.", {'content-type': 'text/plain'})
+        return HttpResponseBadRequest("ADD RELATION: Target gloss not found.", {'content-type': 'text/plain'})
 
-    rel, created = Relation.objects.get_or_create(source=source, target=target, role=role)
-    rel.save()
+    try:
+        new_relation, created = Relation.objects.get_or_create(source=source, target=target, role_fk=role)
+    except MultipleObjectsReturned:
+        messages.add_message(request, messages.INFO,
+                             gettext_lazy("This relation already exists."))
+        return HttpResponseRedirect(
+            reverse('dictionary:admin_gloss_view', kwargs={'pk': source.id}))
 
+    reverse_role = new_relation.get_reverse_role()
     # Also add the reverse relation
-    reverse_relation, created = Relation.objects.get_or_create(source=target, target=source, role=Relation.get_reverse_role(role))
-    reverse_relation.save()
+    try:
+        reverse_relation, created_reverse = Relation.objects.get_or_create(source=target, target=source, role_fk=reverse_role)
+    except MultipleObjectsReturned:
+        messages.add_message(request, messages.INFO,
+                             gettext_lazy("This relation already exists."))
+        return HttpResponseRedirect(
+            reverse('dictionary:admin_gloss_view', kwargs={'pk': source.id}))
 
-    ensure_synonym_transitivity(source)
+    if created:
+        relation_display = f'{role.name}:{get_default_annotationidglosstranslation(target)}'
+        add_gloss_update_to_revision_history(request.user, source, 'relation', '',
+                                             relation_display)
+    if created_reverse:
+        relation_display = f'{reverse_role.name}:{get_default_annotationidglosstranslation(source)}'
+        add_gloss_update_to_revision_history(request.user, target, 'relation', '',
+                                             relation_display)
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': source.id}) + '?editrel')
+    created_transitive_relations = ensure_synonym_transitivity(source)
+    add_new_relations_to_revision_history(request.user, created_transitive_relations)
+
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': source.id}))
 
 
 @require_http_methods(["POST"])
 @permission_required('dictionary.change_gloss')
-@require_http_methods(["POST"])
 def variants_of_gloss(request):
 
     form = VariantsForm(request.POST)
@@ -1759,7 +2333,11 @@ def variants_of_gloss(request):
     if not form.is_valid():
         return HttpResponseRedirect('/')
 
-    role = 'variant'
+    try:
+        variant = FieldChoice.lookup('RelationRole', "Variant")
+    except (ObjectDoesNotExist, MultipleObjectsReturned):
+        raise ValueError(gettext_lazy("FieldChoice for Variant is not defined."))
+
     sourceid = form.cleaned_data['sourceid']
     targetid = form.cleaned_data['targetid']
 
@@ -1773,14 +2351,16 @@ def variants_of_gloss(request):
     except ObjectDoesNotExist:
         return HttpResponseBadRequest("Target gloss not found.", {'content-type': 'text/plain'})
 
-    rel = Relation(source=source, target=target, role=role)
-    rel.save()
+    try:
+        rel, created = Relation.objects.get_or_create(source=source, role_fk=variant, target=target)
+    except MultipleObjectsReturned:
+        return HttpResponseBadRequest("This relation already exists multiple times.", {'content-type': 'text/plain'})
 
     return HttpResponse(json.dumps(rel), content_type="application/json")
 
 
 @require_http_methods(["POST"])
-def add_relationtoforeignsign(request):
+def add_relationtoforeignsign(request, glossid):
     """Add a new relationtoforeignsign instance"""
 
     form = RelationToForeignSignForm(request.POST)
@@ -1802,7 +2382,7 @@ def add_relationtoforeignsign(request):
     rel = RelationToForeignSign(gloss=gloss, loan=loan, other_lang=other_lang, other_lang_gloss=other_lang_gloss)
     rel.save()
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editrelforeign')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
 
 
 @require_http_methods(["POST"])
@@ -1837,7 +2417,7 @@ def add_definition(request, glossid):
 
     add_gloss_update_to_revision_history(request.user, gloss_or_morpheme, 'definition_create', '', revision_value)
 
-    return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}) + '?editdef')
+    return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}))
 
 
 @require_http_methods(["POST"])
@@ -1872,7 +2452,7 @@ def add_morphology_definition(request):
     thisgloss.lastUpdated = DT.datetime.now(tz=get_current_timezone())
     thisgloss.save()
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
 
 # Add a 'morpheme' (according to the Morpheme model)
@@ -1893,13 +2473,13 @@ def add_morpheme_definition(request, glossid):
             count_morphemes_in_dataset = Morpheme.objects.filter(lemma__dataset=dataset_id).count()
             if count_morphemes_in_dataset < 1:
                 messages.add_message(request, messages.INFO,
-                                     _('Edit Simultaneuous Morphology: The dataset of this gloss has no morphemes.'))
+                                     gettext_lazy('Edit Simultaneuous Morphology: The dataset of this gloss has no morphemes.'))
                 return HttpResponseRedirect(
-                    reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+                    reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
-        messages.add_message(request, messages.INFO, _('Edit Simultaneuous Morphology: No morpheme selected.'))
+        messages.add_message(request, messages.INFO, gettext_lazy('Edit Simultaneuous Morphology: No morpheme selected.'))
         return HttpResponseRedirect(
-            reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+            reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
     if not form.is_valid():
         # fallback to the requesting page
@@ -1915,7 +2495,7 @@ def add_morpheme_definition(request, glossid):
         feedback_message = gettext('Simultaneuous morphology: no morpheme found with identifier {morphid}.'.format(morphid=morph_id))
         messages.add_message(request, messages.ERROR, feedback_message)
 
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
     original_simultaneous = thisgloss.get_morpheme_display()
 
@@ -1932,7 +2512,7 @@ def add_morpheme_definition(request, glossid):
     thisgloss.lastUpdated = DT.datetime.now(tz=get_current_timezone())
     thisgloss.save()
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
 
 # Add a 'blend' (according to the Blend model)
@@ -1950,7 +2530,7 @@ def add_blend_definition(request, glossid):
         # The user has obviously not selected a morpheme
         # Desired action (Issue #199): nothing happens
         return HttpResponseRedirect(
-            reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+            reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
     if not form.is_valid():
         # fallback to the requesting page
@@ -1972,7 +2552,7 @@ def add_blend_definition(request, glossid):
     thisgloss.lastUpdated = DT.datetime.now(tz=get_current_timezone())
     thisgloss.save()
 
-    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}) + '?editmorphdef')
+    return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': thisgloss.id}))
 
 
 @require_http_methods(["POST"])
@@ -2204,7 +2784,7 @@ def delete_annotated_sentence(request, glossid):
     """View to delete an annotated sentence model from the editable modal"""
 
     if not request.user.has_perm('dictionary.delete_annotatedsentence'):
-        messages.add_message(request, messages.ERROR, _('Annotated Sentence Deletion Not Allowed'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Annotated Sentence Deletion Not Allowed'))
         return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': glossid}))
 
     annotated_sentence = AnnotatedSentence.objects.get(id=request.POST['annotatedsentenceid'])
@@ -2231,7 +2811,7 @@ def add_othermedia(request):
 
     othermedia_exists = os.path.exists(OTHER_MEDIA_DIRECTORY)
     if not othermedia_exists:
-        messages.add_message(request, messages.ERROR, _("Upload other media failed: The othermedia folder is missing."))
+        messages.add_message(request, messages.ERROR, gettext("Upload other media failed: The othermedia folder is missing."))
         return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.pk}))
 
     # Create the folder if needed
@@ -2251,7 +2831,7 @@ def add_othermedia(request):
 
     if not filetype:
         # unrecognised file type has been uploaded
-        messages.add_message(request, messages.ERROR, _("Upload other media failed: The file has an unknown type."))
+        messages.add_message(request, messages.ERROR, gettext("Upload other media failed: The file has an unknown type."))
         return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.pk}))
 
     norm_filename = os.path.normpath(filename)
@@ -2259,7 +2839,7 @@ def add_othermedia(request):
 
     if len(split_norm_filename) == 1:
         # file has no extension
-        messages.add_message(request, messages.ERROR, _("Upload other media failed: The file has no extension."))
+        messages.add_message(request, messages.ERROR, gettext("Upload other media failed: The file has no extension."))
         return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.pk}))
 
     extension = split_norm_filename[-1]
@@ -2277,7 +2857,7 @@ def add_othermedia(request):
 
     if os.path.exists(goal_path):
         messages.add_message(request, messages.ERROR,
-                             _("The other media filename is already in use. Please use a different filename."))
+                             gettext("The other media filename is already in use. Please use a different filename."))
         return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': request.POST['gloss']}))
 
     othermedia_decription = request.POST['description']
@@ -2306,7 +2886,7 @@ def add_othermedia(request):
         goal_location_str = os.path.join(goal_directory, filename_plus_extension)
         if os.path.exists(goal_location_str):
             messages.add_message(request, messages.ERROR,
-                                 _("The other media filename {filename} is already in use. Please use a different filename.").format(filename=filename_plus_extension))
+                                 gettext("The other media filename {filename} is already in use. Please use a different filename.").format(filename=filename_plus_extension))
             return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': request.POST['gloss']}))
         # we need to use a quoted filename instead, update the other media object
         other_media_path = request.POST['gloss'] + '/' + filename_plus_extension
@@ -2318,7 +2898,7 @@ def add_othermedia(request):
             # something went wrong with uploading, delete the object
             newothermedia.delete()
             messages.add_message(request, messages.ERROR,
-                        _("The other media filename could not be created: {filename}").format(filename=filename_plus_extension))
+                        gettext("The other media filename could not be created: {filename}").format(filename=filename_plus_extension))
             return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': request.POST['gloss']}))
 
     destination = File(f)
@@ -2328,10 +2908,13 @@ def add_othermedia(request):
     destination.close()
 
     orig_path = os.path.join(goal_directory, filename_plus_extension)
-
     video_format_extension = detect_video_file_extension(orig_path)
 
     is_video = filetype.startswith('video')
+
+    if not is_video or not video_format_extension:
+        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': request.POST['gloss']}))
+
     is_not_mp4_type = filetype != 'video/mp4'
     is_not_mp4_extension = extension != '.mp4'
     is_not_mp4_video_format_extension = video_format_extension != '.mp4'
@@ -2341,10 +2924,10 @@ def add_othermedia(request):
         orig_path_with_extension_matching_video_type = f'{goal_directory}/{name}{video_format_extension}'
         os.rename(orig_path, orig_path_with_extension_matching_video_type)
         okay = convert_video(orig_path_with_extension_matching_video_type, f'{goal_directory}/{name}.mp4')
-        newothermedia.path = f'{request.POST['gloss']}/{name}.mp4'
+        newothermedia.path = f"{request.POST['gloss']}/{name}.mp4"
         newothermedia.save()
 
-    return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': request.POST['gloss']})+'?editothermedia')
+    return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': request.POST['gloss']}))
 
 
 def update_morphology_definition(gloss, field, value):
@@ -2368,7 +2951,7 @@ def update_morphology_definition(gloss, field, value):
     if what == 'morphology_definition_delete':
         print("DELETE morphology definition: ", morph_def)
         morph_def.delete()
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editmorphdef')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
     elif what == 'morphology_definition_role':
         morph_def.role = value
         morph_def.save()
@@ -2420,28 +3003,28 @@ def add_morpheme(request):
 
     # Lemma handling
     lemmaidgloss = None
-    lemma_form = None
-    if request.POST['select_or_new_lemma'] == 'new':
-        lemma_form = LemmaCreateForm(request.POST, languages=dataset_languages, user=request.user,
-                                     last_used_dataset=last_used_dataset)
-    else:
-        try:
-            lemmaidgloss_id = request.POST['idgloss']
-            lemmaidgloss = LemmaIdgloss.objects.get(id=lemmaidgloss_id)
-        except ObjectDoesNotExist:
-            messages.add_message(request, messages.ERROR,
-                                 _("The given Lemma Idgloss ID is unknown."))
-            return render(request, 'dictionary/add_morpheme.html', {'add_morpheme_form': form})
+    # lemma_form = None
+    # if request.POST['select_or_new_lemma'] == 'new':
+    lemma_form = LemmaCreateForm(request.POST, languages=dataset_languages, user=request.user,
+                                 last_used_dataset=last_used_dataset)
+    # else:
+    #     try:
+    #         lemmaidgloss_id = request.POST['idgloss']
+    #         lemmaidgloss = LemmaIdgloss.objects.get(id=lemmaidgloss_id)
+    #     except ObjectDoesNotExist:
+    #         messages.add_message(request, messages.ERROR,
+    #                              gettext_lazy("The given Lemma Idgloss ID is unknown."))
+    #         return render(request, 'dictionary/add_morpheme.html', {'add_morpheme_form': form})
 
     # Check for 'change_dataset' permission
     if dataset and ('change_dataset' not in get_user_perms(request.user, dataset)) \
             and ('change_dataset' not in get_group_perms(request.user, dataset)) \
             and not request.user.is_staff:
-        messages.add_message(request, messages.ERROR, _("You are not authorized to change the selected dataset."))
+        messages.add_message(request, messages.ERROR, gettext_lazy("You are not authorized to change the selected dataset."))
         return render(request, 'dictionary/add_morpheme.html', {'add_morpheme_form': form})
     elif not dataset:
         # Dataset is empty, this is an error
-        messages.add_message(request, messages.ERROR, _("Please provide a dataset."))
+        messages.add_message(request, messages.ERROR, gettext_lazy("Please provide a dataset."))
         return render(request, 'dictionary/add_morpheme.html', {'add_morpheme_form': form})
 
     # if we get to here a dataset has been chosen for the new gloss
@@ -2455,7 +3038,7 @@ def add_morpheme(request):
                 annotationidglosstranslation__language=language,
                 annotationidglosstranslation__text__exact=value)
             if morphemes_for_this_language_and_annotation_idgloss.count() > 0:
-                translated_message = _('Annotation ID Gloss not unique.')
+                translated_message = gettext_lazy('Annotation ID Gloss not unique.')
                 return render(request, 'dictionary/warning.html',
                               {'warning': translated_message,
                                'dataset_languages': dataset_languages,
@@ -2486,7 +3069,7 @@ def add_morpheme(request):
             request.session['search_type'] = ''
         request.session['last_used_dataset'] = dataset.acronym
 
-        return HttpResponseRedirect(reverse('dictionary:admin_morpheme_view', kwargs={'pk': morpheme.id}) + '?edit')
+        return HttpResponseRedirect(reverse('dictionary:admin_morpheme_view', kwargs={'pk': morpheme.id}))
     else:
         return render(request, 'dictionary/add_morpheme.html', {'add_morpheme_form': form,
                                                                 'dataset_languages': dataset_languages,
@@ -2529,7 +3112,7 @@ def update_morpheme(request, morphemeid):
         if value != 'confirmed':
             # the confirmed value is a hidden field in the form in the template
             selected_datasets = get_selected_datasets(request)
-            feedback_message = _('Morpheme deletion was not confirmed.')
+            feedback_message = gettext_lazy('Morpheme deletion was not confirmed.')
             return show_warning(request, feedback_message, selected_datasets)
 
         # delete the morpheme and redirect back to morpheme list
@@ -2538,7 +3121,7 @@ def update_morpheme(request, morphemeid):
         if GUARDED_MORPHEME_DELETE or related_objects:
             reverse_url = 'dictionary:admin_morpheme_view'
             messages.add_message(request, messages.INFO,
-                                 _("GUARDED_MORPHEME_DELETE is set to True or the morpheme has relations to other glosses and was not deleted."))
+                                 gettext_lazy("GUARDED_MORPHEME_DELETE is set to True or the morpheme has relations to other glosses and was not deleted."))
             return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': morpheme.id}))
         morpheme.delete()
         return HttpResponseRedirect(reverse('dictionary:admin_morpheme_list'))
@@ -2557,7 +3140,7 @@ def update_morpheme(request, morphemeid):
 
     elif field.startswith('relation'):
 
-        return update_relation(morpheme, field, value)
+        return update_relation(request.user, morpheme, field, value)
 
     elif field.startswith('morphology-definition'):
 
@@ -2575,7 +3158,7 @@ def update_morpheme(request, morphemeid):
     elif field == 'dialect':
         # expecting possibly multiple values
 
-        return update_dialect(morpheme, field, values)
+        return update_dialect(request.user, morpheme, field, values)
 
     elif field == 'semanticfield':
         # expecting possibly multiple values
@@ -2600,7 +3183,7 @@ def update_morpheme(request, morphemeid):
 
     elif field.startswith('annotation_idgloss'):
 
-        return update_annotation_idgloss(morpheme, field, value)
+        return update_annotation_idgloss(request, morpheme, field, value)
 
     elif field.startswith('lemmaidgloss'):
         # Set new lemmaidgloss for this gloss
@@ -2613,9 +3196,9 @@ def update_morpheme(request, morphemeid):
                 morpheme.save()
             else:
                 messages.add_message(request, messages.ERROR,
-                                     _("The dataset of the morpheme is not the same as that of the lemma."))
+                                     gettext_lazy("The dataset of the morpheme is not the same as that of the lemma."))
         except ObjectDoesNotExist:
-            messages.add_message(request, messages.ERROR, _("The specified lemma does not exist."))
+            messages.add_message(request, messages.ERROR, gettext_lazy("The specified lemma does not exist."))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
     else:
@@ -2637,11 +3220,11 @@ def update_morpheme(request, morphemeid):
 
         # Translate the value if a boolean
         if isinstance(Morpheme.get_field(field), BooleanField):
-            value = (value.lower() in [_('Yes').lower(), 'true', True, 1])
+            value = (value.lower() in [gettext_lazy('Yes').lower(), 'true', True, 1])
             if value:
-                newvalue = _('Yes')
+                newvalue = gettext_lazy('Yes')
             else:
-                newvalue = _('No')
+                newvalue = gettext_lazy('No')
 
         # special value of 'notset' or -1 means remove the value
         fieldnames = FIELDS['main'] + MORPHEME_DISPLAY_FIELDS + FIELDS['semantics'] + ['inWeb', 'isNew', 'mrpType']
@@ -2709,7 +3292,7 @@ def update_morpheme_definition(gloss, field, value):
     if what == 'morpheme_definition_delete':
         definition = SimultaneousMorphologyDefinition.objects.get(id=morph_def_id)
         definition.delete()
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editmorphdef')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
     elif what == 'morpheme_definition_meaning':
         definition = SimultaneousMorphologyDefinition.objects.get(id=morph_def_id)
         original_value = getattr(definition, 'role')
@@ -2737,7 +3320,7 @@ def update_blend_definition(gloss, field, value):
         definition = BlendMorphology.objects.get(id=blend_id)
         definition.delete()
 
-        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}) + '?editmorphdef')
+        return HttpResponseRedirect(reverse('dictionary:admin_gloss_view', kwargs={'pk': gloss.id}))
     elif what == 'blend_definition_role':
         definition = BlendMorphology.objects.get(id=blend_id)
         original_value = getattr(definition, 'role')
@@ -2962,24 +3545,24 @@ def change_dataset_selection(request):
 def check_permissions_dataset_update(request, dataset):
 
     if not request.user.is_authenticated:
-        messages.add_message(request, messages.ERROR, _('Please login to use this functionality.'))
-        return HttpResponseForbidden(_("Dataset Update Not Allowed"))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Please login to use this functionality.'))
+        return HttpResponseForbidden(gettext_lazy("Dataset Update Not Allowed"))
 
     try:
         group_manager = Group.objects.get(name='Dataset_Manager')
     except ObjectDoesNotExist:
-        messages.add_message(request, messages.ERROR, _('No group Dataset_Manager found.'))
-        return HttpResponseForbidden(_("Dataset Update Not Allowed"))
+        messages.add_message(request, messages.ERROR, gettext_lazy('No group Dataset_Manager found.'))
+        return HttpResponseForbidden(gettext_lazy("Dataset Update Not Allowed"))
 
     groups_of_user = request.user.groups.all()
     if not group_manager in groups_of_user:
         messages.add_message(request, messages.ERROR,
-                             _('You must be in group Dataset Manager to modify dataset details.'))
-        return HttpResponseForbidden(_("Dataset Update Not Allowed"))
+                             gettext_lazy('You must be in group Dataset Manager to modify dataset details.'))
+        return HttpResponseForbidden(gettext_lazy("Dataset Update Not Allowed"))
 
     user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
     if dataset not in user_change_datasets:
-        return HttpResponseForbidden(_("Dataset Update Not Allowed"))
+        return HttpResponseForbidden(gettext_lazy("Dataset Update Not Allowed"))
 
 
 @require_http_methods(["POST"])
@@ -3129,34 +3712,33 @@ def update_excluded_choices(request):
 
 
 @require_http_methods(["POST"])
+@permission_required('dictionary.change_dataset')
 def update_field_choice_color(request, category, fieldchoiceid):
 
-    if category == 'SemField':
-        form = SemanticFieldColorForm(request.POST)
-        thisfieldchoice = get_object_or_404(SemanticField, pk=fieldchoiceid)
-    elif category == 'derivHist':
-        form = DerivationHistoryColorForm(request.POST)
-        thisfieldchoice = get_object_or_404(DerivationHistory, pk=fieldchoiceid)
-    elif category == 'Handshape':
-        form = HandshapeColorForm(request.POST)
-        thisfieldchoice = get_object_or_404(Handshape, pk=fieldchoiceid)
-    else:
-        form = FieldChoiceColorForm(request.POST)
-        thisfieldchoice = get_object_or_404(FieldChoice, pk=fieldchoiceid)
-
-    if not form.is_valid():
-        messages.add_message(request, messages.ERROR, _("The form is not valid."))
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
-
-    new_color = form.cleaned_data['field_color']
-
+    new_color = request.POST.get('field_color', '#ffffff')
     if new_color[0] == '#':
         new_color = new_color[1:]
 
-    original_value = thisfieldchoice.field_color
-    machine_value = str(thisfieldchoice.machine_value)
-    thisfieldchoice.field_color = new_color
-    thisfieldchoice.save()
+    if category == 'SemField':
+        thisfieldchoice = SemanticField.objects.select_for_update().filter(pk=fieldchoiceid)
+        original_value = thisfieldchoice.first().field_color
+        machine_value = str(thisfieldchoice.first().machine_value)
+        thisfieldchoice.update(field_color=new_color)
+    elif category == 'derivHist':
+        thisfieldchoice = DerivationHistory.objects.select_for_update().filter(pk=fieldchoiceid)
+        original_value = thisfieldchoice.first().field_color
+        machine_value = str(thisfieldchoice.first().machine_value)
+        thisfieldchoice.update(field_color=new_color)
+    elif category == 'Handshape':
+        thisfieldchoice = Handshape.objects.select_for_update().filter(pk=fieldchoiceid)
+        original_value = thisfieldchoice.first().field_color
+        machine_value = str(thisfieldchoice.first().machine_value)
+        thisfieldchoice.update(field_color=new_color)
+    else:
+        thisfieldchoice = FieldChoice.objects.select_for_update().filter(pk=fieldchoiceid)
+        original_value = thisfieldchoice.first().field_color
+        machine_value = str(thisfieldchoice.first().machine_value)
+        thisfieldchoice.update(field_color=new_color)
 
     return HttpResponse(category + '\t' + fieldchoiceid + '\t' + str(original_value) + '\t' + str(new_color) + '\t' + machine_value,
                         {'content-type': 'text/plain'})
@@ -3168,7 +3750,7 @@ def upload_metadata(request):
     form = CSVMetadataForm(request.POST,request.FILES)
 
     if not form.is_valid():
-        messages.add_message(request, messages.ERROR, _("The form is not valid."))
+        messages.add_message(request, messages.ERROR, gettext_lazy("The form is not valid."))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
     new_metadata = request.FILES['file']
@@ -3210,7 +3792,7 @@ def remove_eaf_files(request):
             selected_paths.append(value)
 
     if dataset_acronym == '':
-        messages.add_message(request, messages.ERROR, _('No acronym for dataset.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('No acronym for dataset.'))
         return HttpResponseRedirect(reverse('admin_dataset_view'))
 
     # Get the dataset
@@ -3218,13 +3800,13 @@ def remove_eaf_files(request):
         dataset = Dataset.objects.get(acronym=dataset_acronym)
 
     except ObjectDoesNotExist:
-        messages.add_message(request, messages.ERROR, _('Dataset does not exist.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Dataset does not exist.'))
         return HttpResponseRedirect(reverse('admin_dataset_view'))
 
     # Check for 'change_dataset' permission
     user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
     if not user_change_datasets.exists() or dataset not in user_change_datasets:
-        messages.add_message(request, messages.ERROR, _("You are not authorized to remove eaf files."))
+        messages.add_message(request, messages.ERROR, gettext_lazy("You are not authorized to remove eaf files."))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
     # The actual removal
@@ -3240,12 +3822,12 @@ def upload_eaf_files(request):
 
     form = EAFFilesForm(request.POST,request.FILES)
     if not form.is_valid():
-        messages.add_message(request, messages.ERROR, _("The form is not valid."))
+        messages.add_message(request, messages.ERROR, gettext_lazy("The form is not valid."))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
     # Process the request data
     if not request.FILES:
-        messages.add_message(request, messages.ERROR, _('No eaf files found.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('No eaf files found.'))
         return HttpResponseRedirect(reverse('admin_dataset_manager'))
 
     folder = ''
@@ -3262,7 +3844,7 @@ def upload_eaf_files(request):
             folder = request.POST.get('dir_name', '')
 
     if dataset_acronym == '':
-        messages.add_message(request, messages.ERROR, _('No acronym for dataset.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('No acronym for dataset.'))
         return HttpResponseRedirect(reverse('admin_dataset_manager'))
 
     # Get the dataset
@@ -3270,13 +3852,13 @@ def upload_eaf_files(request):
         dataset = Dataset.objects.get(acronym=dataset_acronym)
 
     except ObjectDoesNotExist:
-        messages.add_message(request, messages.ERROR, _('Dataset does not exist.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Dataset does not exist.'))
         return HttpResponseRedirect(reverse('admin_dataset_manager'))
 
     # Check for 'change_dataset' permission
     user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
     if not user_change_datasets.exists() or dataset not in user_change_datasets:
-        messages.add_message(request, messages.ERROR, _("You are not authorized to upload eaf files."))
+        messages.add_message(request, messages.ERROR, gettext_lazy("You are not authorized to upload eaf files."))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
     # For the following, we want to keep track of which files are already uploaded
@@ -3363,15 +3945,15 @@ def upload_eaf_files(request):
     # Any problems encountered? Add error messages
     if ignored_files:
         ignored = ", ".join(ignored_files)
-        messages.add_message(request, messages.ERROR, _('Non-EAF file(s) ignored: {files}').format(files=ignored))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Non-EAF file(s) ignored: {files}').format(files=ignored))
 
     if import_twice:
         twice = ", ".join(import_twice)
-        messages.add_message(request, messages.WARNING, _('File(s) encountered twice: {files}').format(files=twice))
+        messages.add_message(request, messages.WARNING, gettext_lazy('File(s) encountered twice: {files}').format(files=twice))
 
     if duplicate_files:
         duplicates = ", ".join(duplicate_files)
-        messages.add_message(request, messages.INFO, _('Already imported to a different folder: {files}').format(files=duplicates))
+        messages.add_message(request, messages.INFO, gettext_lazy('Already imported to a different folder: {files}').format(files=duplicates))
 
     return HttpResponseRedirect(reverse('admin_dataset_manager'))
 
@@ -3489,11 +4071,11 @@ def assign_lemma_dataset_to_gloss(request, glossid):
     # if anything fails nothing is done, but messages are output
 
     if not request.user.is_authenticated:
-        messages.add_message(request, messages.ERROR, _('Please login to use this functionality.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('Please login to use this functionality.'))
         return HttpResponse(json.dumps({}), {'content-type': 'application/json'})
 
     if not request.user.has_perm('dictionary.change_gloss'):
-        messages.add_message(request, messages.ERROR, _('You do not have permission to change glosses.'))
+        messages.add_message(request, messages.ERROR, gettext_lazy('You do not have permission to change glosses.'))
         return HttpResponse(json.dumps({}), {'content-type': 'application/json'})
 
     gloss = get_object_or_404(Gloss, id=glossid, archived=False)
@@ -3519,7 +4101,7 @@ def assign_lemma_dataset_to_gloss(request, glossid):
         # check that user can write to the dataset
         datasets_user_can_change = get_objects_for_user(request.user, 'change_dataset', Dataset)
         if dataset_of_dummy not in datasets_user_can_change:
-            failure_message = _('You do not have change permission for dataset {dataset}').format(dataset=dummy_lemma.dataset.name)
+            failure_message = gettext_lazy('You do not have change permission for dataset {dataset}').format(dataset=dummy_lemma.dataset.name)
             return HttpResponse(json.dumps({'glossid': str(glossid),
                                             'datasetname': str(failure_message)}), {'content-type': 'application/json'})
 
@@ -3527,11 +4109,11 @@ def assign_lemma_dataset_to_gloss(request, glossid):
         gloss.lemma = dummy_lemma
         gloss.save()
     except (DatabaseError, IntegrityError):
-        failure_message = _('Error assigning lemma to gloss.')
+        failure_message = gettext_lazy('Error assigning lemma to gloss.')
         return HttpResponse(json.dumps({'glossid': str(glossid),
                                         'datasetname': str(failure_message)}), {'content-type': 'application/json'})
 
-    success_message = _('Gloss saved to dataset {dataset}').format(dataset=dummy_lemma.dataset.name)
+    success_message = gettext_lazy('Gloss saved to dataset {dataset}').format(dataset=dummy_lemma.dataset.name)
 
     return HttpResponse(json.dumps({'glossid': str(gloss.id),
                                     'datasetname': str(success_message)}), {'content-type': 'application/json'})
@@ -3923,7 +4505,7 @@ def add_provenance(request, glossid):
     gloss_or_morpheme.lastUpdated = DT.datetime.now(tz=get_current_timezone())
     gloss_or_morpheme.save()
 
-    return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}) + '?editprovenance')
+    return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}))
 
 
 @require_http_methods(["POST"])
@@ -3937,7 +4519,6 @@ def update_provenance(request, gloss, field, value):
         gloss_or_morpheme = gloss
         reverse_url = 'dictionary:admin_gloss_view'
 
-    newvalue = ''
     (what, provid) = field.split('_')
 
     prov = get_object_or_404(GlossProvenance, id=provid)
@@ -3952,7 +4533,7 @@ def update_provenance(request, gloss, field, value):
         original_value = prov.provenance_text()
         prov.delete()
         add_gloss_update_to_revision_history(request.user, gloss_or_morpheme, 'provenancedelete', original_value, '')
-        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id})+'?editprovenance')
+        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}))
 
     if what == 'provenancedescription':
         # update the description
@@ -3968,7 +4549,7 @@ def update_provenance(request, gloss, field, value):
         newvalue = prov.method.name
         new_history_value = newvalue
     else:
-        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}) + '?editprovenance')
+        return HttpResponseRedirect(reverse(reverse_url, kwargs={'pk': gloss_or_morpheme.id}))
 
     add_gloss_update_to_revision_history(request.user, gloss_or_morpheme, what, original_value, new_history_value)
 

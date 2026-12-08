@@ -6,8 +6,12 @@ import os
 import json
 import tagging
 
+from functools import reduce
+import operator
 from django.utils.timezone import get_current_timezone
-from django.db.models import Q, When, Case, IntegerField
+from django.db.models import Q, When, Case, F, Q, IntegerField, Value
+from django.db.models.fields import BooleanField, IntegerField, CharField, TextField
+from django.utils import timezone
 from django.db import models
 from django.conf import settings
 from django.utils.encoding import escape_uri_path
@@ -15,12 +19,12 @@ from django.contrib.auth.models import User
 from django.dispatch import receiver
 from django.db.models.signals import post_save, pre_delete, m2m_changed
 from django.utils.translation import gettext_noop, gettext_lazy as _, gettext, activate
-from django.forms.utils import ValidationError
 from django.forms.models import model_to_dict
-from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned
+from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned, ValidationError
 from django.db import DatabaseError, IntegrityError
 from django.db.transaction import TransactionManagementError
 from django.core.files import File
+from django.core.files.uploadedfile import TemporaryUploadedFile
 from tagging.models import TaggedItem, Tag
 
 from guardian.shortcuts import get_users_with_perms
@@ -31,15 +35,37 @@ from urllib.parse import urlparse, unquote
 
 from signbank.settings.base import FIELDS, DEFAULT_KEYWORDS_LANGUAGE, \
     WRITABLE_FOLDER, DATASET_METADATA_DIRECTORY, ECV_FOLDER
+from signbank.settings.server_specific import DEBUG_VIDEOS
+
 from signbank.dictionary.translate_choice_list import choicelist_queryset_to_translated_dict
+from signbank.settings.server_specific import HANDSHAPE_ETYMOLOGY_FIELDS
+from signbank.settings.server_specific.asl_yale import HANDEDNESS_ARTICULATION_FIELDS
+
 
 # -*- coding: utf-8 -*-
 
 def get_default_language_id():
-    language = Language.objects.get(**DEFAULT_KEYWORDS_LANGUAGE)
-    if language is not None:
-        return language.id
-    return None
+    language = Language.objects.filter(**DEFAULT_KEYWORDS_LANGUAGE).first()
+    return language.id if language else 1
+
+
+def get_default_annotationidglosstranslation(gloss):
+    if not gloss.lemma or not gloss.lemma.dataset:
+        return str(gloss.id)
+    dataset = gloss.lemma.dataset
+    language = dataset.default_language
+    if not language:
+        language = dataset.translation_languages.first()
+
+    annotationidglosstranslations = gloss.annotationidglosstranslation_set.all()
+
+    if not annotationidglosstranslations:
+        return str(gloss.id)
+
+    if annotationidglosstranslations.filter(language=language):
+        return annotationidglosstranslations.get(language=language).text
+
+    return annotationidglosstranslations.first().text
 
 
 class FieldChoiceForeignKey(models.ForeignKey):
@@ -80,16 +106,17 @@ class FieldChoice(models.Model):
     ORICHANGE = 'OriChange'
     OTHERMEDIATYPE = 'OtherMediaType'
     PATHONPATH = 'PathOnPath'
+    PROVENANCE = 'Provenance'
     QUANTITY = 'Quantity'
+    RELATARTIC = 'RelatArtic'
+    RELATIONROLE = 'RelationRole'
     RELORILOC = 'RelOriLoc'
     RELORIMOV = 'RelOriMov'
-    RELATARTIC = 'RelatArtic'
+    SENTENCETYPE = 'SentenceType'
     SPREADING = 'Spreading'
     THUMB = 'Thumb'
     VALENCE = 'Valence'
     WORDCLASS = 'WordClass'
-    SENTENCETYPE = 'SentenceType'
-    PROVENANCE = 'Provenance'
 
     FIELDCHOICE_FIELDS = [
         (ABSORIFING, 'AbsOriFing'),
@@ -100,8 +127,8 @@ class FieldChoice(models.Model):
         (DOMINANTHANDSELECTEDFINGERS, 'DominantHandSelectedFingers'),
         (FINGERSELECTION, 'FingerSelection'),
         (HANDEDNESS, 'Handedness'),
-        (ICONICITY, 'iconicity'),
         (HANDSHAPECHANGE, 'HandshapeChange'),
+        (ICONICITY, 'iconicity'),
         (JOINTCONFIGURATION, 'JointConfiguration'),
         (LOCATION, 'Location'),
         (MINORLOCATION, 'MinorLocation'),
@@ -115,16 +142,17 @@ class FieldChoice(models.Model):
         (ORICHANGE, 'OriChange'),
         (OTHERMEDIATYPE, 'OtherMediaType'),
         (PATHONPATH, 'PathOnPath'),
+        (PROVENANCE, 'Provenance'),
         (QUANTITY, 'Quantity'),
+        (RELATARTIC, 'RelatArtic'),
+        (RELATIONROLE, 'RelationRole'),
         (RELORILOC, 'RelOriLoc'),
         (RELORIMOV, 'RelOriMov'),
-        (RELATARTIC, 'RelatArtic'),
+        (SENTENCETYPE, 'SentenceType'),
         (SPREADING, 'Spreading'),
         (THUMB, 'Thumb'),
         (VALENCE, 'Valence'),
-        (WORDCLASS, 'WordClass'),
-        (SENTENCETYPE, 'SentenceType'),
-        (PROVENANCE, 'Provenance')
+        (WORDCLASS, 'WordClass')
     ]
 
     field = models.CharField(max_length=50, choices=FIELDCHOICE_FIELDS)
@@ -132,6 +160,7 @@ class FieldChoice(models.Model):
     machine_value = models.IntegerField(
                 help_text="The actual numeric value stored in the database. Created automatically.")
     field_color = ColorField(default='ffffff')
+    reverse = models.ForeignKey('self', verbose_name=_("Reverse Relation"), blank=True, null=True, on_delete=models.SET_NULL)
 
     def __str__(self):
         name = f'{self.field}: {self.name} ({self.machine_value})'
@@ -140,6 +169,29 @@ class FieldChoice(models.Model):
     class Meta:
         ordering = ['machine_value']
 
+    def has_name(self, category, name):
+        name_fields = [f"name_{language.replace('-', '_')}" for language in settings.MODELTRANSLATION_LANGUAGES]
+        matches = self.field == category and any(getattr(self, name_field) == name for name_field in name_fields)
+        return matches
+
+    @classmethod
+    def lookup(cls, category, name):
+        q = Q()
+        for language in settings.MODELTRANSLATION_LANGUAGES:
+            field_name = 'name_' + language.replace('-', '_')
+            q |= Q(**{f"{field_name}__iexact": name})
+        return FieldChoice.objects.filter(field=category).filter(q).distinct().get()
+
+    @classmethod
+    def query(cls, category, name):
+        q = Q()
+        for language in settings.MODELTRANSLATION_LANGUAGES:
+            field_name = 'name_' + language.replace('-', '_')
+            q |= Q(**{f"{field_name}__iexact": name})
+        return FieldChoice.objects.filter(field=category).filter(q).distinct()
+
+    def reverse_relation_role(self):
+        return self.reverse
 
 class Translation(models.Model):
     """A spoken language translation of signs"""
@@ -171,7 +223,7 @@ class Keyword(models.Model):
     def __str__(self):
         return self.text
 
-    text = models.CharField(max_length=100, unique=True)
+    text = models.CharField(max_length=255, unique=True)
 
     class Meta:
         ordering = ['text']
@@ -233,6 +285,9 @@ class Definition(MetaModelMixin, models.Model):
     def note_tuple(self):
         return self.get_role_display(), str(self.published), str(self.count), self.note_text()
 
+    def display_published(self):
+        return _('Yes') if self.published else _('No')
+
 
 class SignLanguage(models.Model):
     """A sign language name"""
@@ -262,8 +317,8 @@ class Dialect(models.Model):
 
 
 class SemanticField(models.Model):
-
-    machine_value = models.IntegerField(_("Machine value"), primary_key=True)
+    new_id = models.AutoField(primary_key=True)
+    machine_value = models.IntegerField(_("Machine value"), unique=True)
 
     name = models.CharField(max_length=20, unique=True)
     field_color = ColorField(default='ffffff')
@@ -274,8 +329,8 @@ class SemanticField(models.Model):
 
 
 class DerivationHistory(models.Model):
-
-    machine_value = models.IntegerField(_("Machine value"), primary_key=True)
+    new_id = models.AutoField(primary_key=True)
+    machine_value = models.IntegerField(_("Machine value"), unique=True)
 
     name = models.CharField(max_length=20, unique=True)
     field_color = ColorField(default='ffffff')
@@ -304,9 +359,29 @@ class RelationToForeignSign(models.Model):
         list_filter = ['other_lang']
         search_fields = ['gloss__idgloss']
 
+    def display_loan(self):
+        return _('Yes') if self.loan else _('No')
+
+    def other_lang_text(self):
+        stripped_text = str(self.other_lang).strip()
+        if '\n' in stripped_text:
+            # this function is used for displaying notes in the CSV update
+            # this makes mysterious differences in old and new values visible
+            stripped_text = stripped_text.replace('\n', '<br>')
+        return stripped_text
+
+    def other_lang_gloss_text(self):
+        stripped_text = str(self.other_lang_gloss).strip()
+        if '\n' in stripped_text:
+            # this function is used for displaying notes in the CSV update
+            # this makes mysterious differences in old and new values visible
+            stripped_text = stripped_text.replace('\n', '<br>')
+        return stripped_text
+
 
 class Handshape(MetaModelMixin, models.Model):
-    machine_value = models.IntegerField(_("Machine value"), primary_key=True)
+    new_id = models.AutoField(primary_key=True)
+    machine_value = models.IntegerField(_("Machine value"), unique=True)
     name = models.CharField(max_length=50)
     field_color = ColorField(default='ffffff')
     hsNumSel = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
@@ -584,6 +659,9 @@ class ExampleSentence(MetaModelMixin, models.Model):
     def get_type(self):
         return self.sentenceType.name if self.sentenceType else ''
 
+    def get_video_object(self):
+        return self.examplevideo_set.filter(version=0).first()
+
     def get_video_path(self):
         try:
             examplevideo = self.examplevideo_set.get(version=0)
@@ -621,7 +699,7 @@ class ExampleSentence(MetaModelMixin, models.Model):
             # Backup the existing video objects stored in the database
             existing_videos = ExampleVideo.objects.filter(examplesentence=self)
             for video_object in existing_videos:
-                video_object.reversion(revert=False)
+                video_object.reversion()
 
             # Create a ExampleVideoHistory object
             video_file_full_path = os.path.join(WRITABLE_FOLDER, get_sentence_video_file_path(video, str(videofile)))
@@ -862,7 +940,364 @@ def post_remove_examplesentence_reorder(sender, instance, **kwargs):
     instance.reorder_examplesentences()
 
 
-class Gloss(MetaModelMixin, models.Model):
+class Phonology(MetaModelMixin, models.Model):
+
+    handedness = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
+                                       limit_choices_to={'field': FieldChoice.HANDEDNESS},
+                                       field_choice_category=FieldChoice.HANDEDNESS,
+                                       verbose_name=_("Handedness"),
+                                       related_name="%(class)s_handedness")
+
+    weakdrop = models.BooleanField(_("Weak Drop"), null=True, blank=True)
+    weakprop = models.BooleanField(_("Weak Prop"), null=True, blank=True)
+
+    domhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True, blank=True,
+                                 verbose_name=_("Strong Hand"),
+                                 related_name="%(class)s_strong_hand")
+
+    subhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True, blank=True,
+                                 verbose_name=_("Weak Hand"),
+                                 related_name="%(class)s_weak_hand")
+
+    # Support for handshape etymology
+    domhndsh_number = models.BooleanField(_("Strong hand number"), null=True, blank=True)
+    domhndsh_letter = models.BooleanField(_("Strong hand letter"), null=True, blank=True)
+    subhndsh_number = models.BooleanField(_("Weak hand number"), null=True, blank=True)
+    subhndsh_letter = models.BooleanField(_("Weak hand letter"), null=True, blank=True)
+
+    final_domhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True, blank=True,
+                                       verbose_name=_("Final Dominant Handshape"),
+                                       related_name="%(class)s_final_dominant_handshape")
+
+    final_subhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True, blank=True,
+                                       verbose_name=_("Final Subordinate Handshape"),
+                                       related_name="%(class)s_final_subordinate_handshape")
+
+    locprim = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.LOCATION},
+                                          field_choice_category=FieldChoice.LOCATION,
+                                          verbose_name=_("Location"),
+                                           related_name="%(class)s_location")
+
+    final_loc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                      limit_choices_to={'field': FieldChoice.LOCATION},
+                                      field_choice_category=FieldChoice.LOCATION,
+                                      verbose_name=_("Final Primary Location"),
+                                      related_name="%(class)s_final_primary_location")
+
+    locVirtObj = models.CharField(_("Virtual Object"), blank=True, null=True, max_length=200)
+
+    locsecond = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                      limit_choices_to={'field': FieldChoice.LOCATION},
+                                      field_choice_category=FieldChoice.LOCATION,
+                                      verbose_name=_("Secondary Location"),
+                                      related_name="%(class)s_secondary_location")
+
+    initial_secondary_loc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                                  limit_choices_to={'field': FieldChoice.MINORLOCATION},
+                                                  field_choice_category=FieldChoice.MINORLOCATION,
+                                                  verbose_name=_("Initial Subordinate Location"),
+                                                  related_name="%(class)s_initial_subordinate_location")
+
+    final_secondary_loc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                                limit_choices_to={'field': FieldChoice.MINORLOCATION},
+                                                field_choice_category=FieldChoice.MINORLOCATION,
+                                                verbose_name=_("Final Subordinate Location"),
+                                                related_name="%(class)s_final_subordinate_location")
+
+    initial_palm_orientation = models.CharField(_("Initial Palm Orientation"), max_length=20, null=True, blank=True)
+    final_palm_orientation = models.CharField(_("Final Palm Orientation"), max_length=20, null=True, blank=True)
+
+    initial_relative_orientation = models.CharField(_("Initial Interacting Dominant Hand Part"), null=True,
+                                                    max_length=20, blank=True)
+    final_relative_orientation = models.CharField(_("Final Interacting Dominant Hand Part"), null=True, max_length=20,
+                                                  blank=True)
+
+    domSF = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                  limit_choices_to={'field': FieldChoice.DOMINANTHANDSELECTEDFINGERS},
+                                  field_choice_category=FieldChoice.DOMINANTHANDSELECTEDFINGERS,
+                                  verbose_name="Dominant hand - Selected Fingers",
+                                  related_name="%(class)s_dominant_hand_selected_fingers")
+
+    domFlex = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                    limit_choices_to={'field': FieldChoice.DOMINANTHANDFLEXION},
+                                    field_choice_category=FieldChoice.DOMINANTHANDFLEXION,
+                                    verbose_name="Dominant hand - Flexion",
+                                    related_name="%(class)s_dominant_hand_flexion")
+
+    oriChAbd = models.BooleanField(_("Abduction change"), null=True, blank=True)
+    oriChFlex = models.BooleanField(_("Flexion change"), null=True, blank=True)
+
+    relatArtic = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.RELATARTIC},
+                                          field_choice_category=FieldChoice.RELATARTIC,
+                                          verbose_name=_("Relation between Articulators"),
+                                          related_name="%(class)s_relation_between_articulators")
+
+    absOriPalm = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.ABSORIPALM},
+                                          field_choice_category=FieldChoice.ABSORIPALM,
+                                          verbose_name=_("Absolute Orientation: Palm"),
+                                           related_name="%(class)s_absolute_orientation_palm")
+
+    absOriFing = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.ABSORIFING},
+                                          field_choice_category=FieldChoice.ABSORIFING,
+                                          verbose_name=_("Absolute Orientation: Fingers"),
+                                           related_name="%(class)s_absolute_orientation_fingers")
+
+    relOriMov = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.RELORIMOV},
+                                          field_choice_category=FieldChoice.RELORIMOV,
+                                          verbose_name=_("Relative Orientation: Movement"),
+                                           related_name="%(class)s_relative_orientation_movement")
+
+    relOriLoc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.RELORILOC},
+                                          field_choice_category=FieldChoice.RELORILOC,
+                                          verbose_name=_("Relative Orientation: Location"),
+                                           related_name="%(class)s_relative_orientation_location")
+
+    oriCh = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.ORICHANGE},
+                                          field_choice_category=FieldChoice.ORICHANGE,
+                                          verbose_name=_("Orientation Change"),
+                                           related_name="%(class)s_orientation_change")
+
+    handCh = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.HANDSHAPECHANGE},
+                                          field_choice_category=FieldChoice.HANDSHAPECHANGE,
+                                          verbose_name=_("Handshape Change"),
+                                           related_name="%(class)s_handshape_change")
+
+    repeat = models.BooleanField(_("Repeated Movement"), null=True, default=False)
+    altern = models.BooleanField(_("Alternating Movement"), null=True, default=False)
+
+    movSh = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.MOVEMENTSHAPE},
+                                          field_choice_category=FieldChoice.MOVEMENTSHAPE,
+                                          verbose_name=_("Movement Shape"),
+                                           related_name="%(class)s_movement_shape")
+
+    movDir = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.MOVEMENTDIR},
+                                          field_choice_category=FieldChoice.MOVEMENTDIR,
+                                          verbose_name=_("Movement Direction"),
+                                           related_name="%(class)s_movement_direction")
+
+    movMan = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.MOVEMENTMAN},
+                                          field_choice_category=FieldChoice.MOVEMENTMAN,
+                                          verbose_name=_("Movement Manner"),
+                                           related_name="%(class)s_movement_manner")
+
+    contType = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.CONTACTTYPE},
+                                          field_choice_category=FieldChoice.CONTACTTYPE,
+                                          verbose_name=_("Contact Type"),
+                                           related_name="%(class)s_contact_type")
+
+    phonOth = models.TextField(_("Phonology Other"), null=True, blank=True)
+
+    mouthG = models.CharField(_("Mouth Gesture"), max_length=255, blank=True)
+    mouthing = models.CharField(_("Mouthing"), max_length=255, blank=True)
+    phonetVar = models.CharField(_("Phonetic Variation"), max_length=255, blank=True)
+
+    locPrimLH = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True, blank=True,
+                                          limit_choices_to={'field': FieldChoice.LOCATION},
+                                          field_choice_category=FieldChoice.LOCATION,
+                                          verbose_name=_("Placement Active Articulator LH"),
+                                           related_name="%(class)s_placement_active_articulator_lh")
+
+    locFocSite = models.CharField(_("Placement Focal Site RH"), null=True, blank=True, max_length=5)
+    locFocSiteLH = models.CharField(_("Placement Focal site LH"), null=True, blank=True, max_length=5)
+    initArtOri = models.CharField(_("Orientation RH (initial)"), null=True, blank=True, max_length=5)
+    finArtOri = models.CharField(_("Orientation RH (final)"), null=True, blank=True, max_length=5)
+    initArtOriLH = models.CharField(_("Orientation LH (initial)"), null=True, blank=True, max_length=5)
+    finArtOriLH = models.CharField(_("Orientation LH (final)"), null=True, blank=True, max_length=5)
+
+    class Meta:
+        abstract = True
+
+    @classmethod
+    def contribute_to_class(cls, name, *args, **kwargs):
+        super().contribute_to_class(cls, name, *args, **kwargs)
+
+        if not cls._meta.abstract:
+            class_name = cls.__name__.lower()
+
+            cls._meta.get_field('domhndsh').db_column = f"{class_name}_domhndsh"
+            cls._meta.get_field('subhndsh').db_column = f"{class_name}_subhndsh"
+            cls._meta.get_field('final_domhndsh').db_column = f"{class_name}_final_domhndsh"
+            cls._meta.get_field('final_subhndsh').db_column = f"{class_name}_final_subhndsh"
+
+    def display_handedness(self):
+        return self.handedness.name if self.handedness else '-'
+
+    def weakdrop_to_choice(self):
+        # for use in form choices initial selected
+        if self.weakdrop is None:
+            return '0'
+        return '1' if self.weakdrop else '2'
+
+    def weakprop_to_choice(self):
+        # for use in form choices initial selected
+        if self.weakprop is None:
+            return '0'
+        return '1' if self.weakprop else '2'
+
+    def display_domhndsh(self):
+        return self.domhndsh.name if self.domhndsh else '-'
+
+    def domhndsh_letter_or_number_to_choice(self):
+        # for use in form choices initial selected
+        if self.domhndsh_letter is None and self.domhndsh_number is None:
+            return '0'
+        if self.domhndsh_letter:
+            return '1'
+        if self.domhndsh_number:
+            return '2'
+        # else both are False
+        return '0'
+
+    def display_domhndsh_letter(self):
+        if self.domhndsh_letter is None:
+            return ''
+        return _('letter') if self.domhndsh_letter else ''
+
+    def display_domhndsh_number(self):
+        if self.domhndsh_number is None:
+            return ''
+        return _('number') if self.domhndsh_number else ''
+
+    def display_subhndsh(self):
+        return self.subhndsh.name if self.subhndsh else '-'
+
+    def subhndsh_letter_or_number_to_choice(self):
+        # for use in form choices initial selected
+        if self.subhndsh_letter is None and self.subhndsh_number is None:
+            return '0'
+        if self.subhndsh_letter:
+            return '1'
+        if self.subhndsh_number:
+            return '2'
+        # else both are False
+        return '0'
+
+    def display_subhndsh_letter(self):
+        if self.subhndsh_letter is None:
+            return ''
+        return _('letter') if self.subhndsh_letter else ''
+
+    def display_subhndsh_number(self):
+        if self.subhndsh_number is None:
+            return ''
+        return _('number') if self.subhndsh_number else ''
+
+    def display_locprim(self):
+        return self.locprim.name if self.locprim else '-'
+
+    def repeat_to_choice(self):
+        if self.repeat is None:
+            return '0'
+        return '1' if self.repeat else '0'
+
+    def altern_to_choice(self):
+        if self.altern is None:
+            return '0'
+        return '1' if self.altern else '0'
+
+    def phonology_matrix(self, use_machine_value=False):
+        # this method uses string representations for Boolean values
+        # in order to distinguish between null values, False values, and Neutral values
+
+        phonology_dict = dict()
+        for field in FIELDS['phonology']:
+            gloss_field = self._meta.get_field(field)
+            if isinstance(gloss_field, models.CharField) or isinstance(gloss_field, models.TextField):
+                continue
+            field_value = getattr(self, gloss_field.name)
+            if field_value is None and not isinstance(field_value, BooleanField):
+                phonology_dict[field] = None
+            elif isinstance(field_value, Handshape):
+                phonology_dict[field] = str(field_value.machine_value)
+            elif hasattr(gloss_field, 'field_choice_category'):
+                phonology_dict[field] = str(field_value.machine_value if use_machine_value else field_value.id)
+            else:
+                # gloss_field is a Boolean
+                # TO DO: check these conversions to Strings instead of Booleans
+
+                if field_value is not None:
+                    if field_value:
+                        # machine value is 1
+                        phonology_dict[field] = 'True'
+                    else:
+                        # machine value is 0
+                        phonology_dict[field] = 'False'
+                else:
+                    # machine value is None, for weakdrop and weakprop, this is Neutral
+                    # value is Neutral
+                    if field in settings.HANDEDNESS_ARTICULATION_FIELDS:
+                        phonology_dict[field] = 'Neutral'
+                    else:
+                        phonology_dict[field] = 'False'
+
+        return phonology_dict
+
+    def update_phonology(self, **kwargs):
+        """
+        Polymorphic update method. Mutates common abstract fields
+        and any subclass fields passed via kwargs.
+        """
+        updated_fields = []
+        for field, value in kwargs.items():
+            if field in ['domhndsh_letter_or_number']:
+                letter_or_number = {'0': None, '1': 'letter', '2': 'number'}[value]
+                setattr(self, 'domhndsh_letter', letter_or_number == 'letter')
+                setattr(self, 'domhndsh_number', letter_or_number == 'number')
+                updated_fields.append('domhndsh_letter')
+                updated_fields.append('domhndsh_number')
+                continue
+            if field in ['subhndsh_letter_or_number']:
+                letter_or_number = {'0': None, '1': 'letter', '2': 'number'}[value]
+                setattr(self, 'subhndsh_letter', letter_or_number == 'letter')
+                setattr(self, 'subhndsh_number', letter_or_number == 'number')
+                updated_fields.append('subhndsh_letter')
+                updated_fields.append('subhndsh_number')
+                continue
+            if field not in PHONOLOGY_FIELDS_UPDATES:
+                continue
+            internal_field = Gloss.get_field(field)
+            if isinstance(internal_field, FieldChoiceForeignKey):
+                if not value:
+                    continue
+                new_value = FieldChoice.objects.get(field=internal_field.field_choice_category, machine_value=int(value))
+                setattr(self, field, new_value)
+                updated_fields.append(field)
+            elif internal_field.concrete and isinstance(internal_field, models.ForeignKey) and internal_field.related_model == Handshape:
+                if not value:
+                    continue
+                new_value = Handshape.objects.get(machine_value=int(value))
+                setattr(self, field, new_value)
+                updated_fields.append(field)
+            elif isinstance(internal_field, BooleanField):
+                if field in ['weakdrop', 'weakprop']:
+                    boolean_value = {'0': None, '1': True, '2': False}[value]
+                    self.__setattr__(field, boolean_value)
+                    updated_fields.append(field)
+                elif field in ['repeat', 'altern']:
+                    boolean_value = {'0': None, '1': True}[value]
+                    setattr(self, field, boolean_value)
+                    updated_fields.append(field)
+            elif isinstance(internal_field, CharField) or isinstance(internal_field, TextField):
+                value = value.strip()
+                setattr(self, field, value)
+                updated_fields.append(field)
+
+        self.save(update_fields=updated_fields)
+
+
+class Gloss(Phonology):
     class Meta:
         verbose_name_plural = "Glosses"
         # ordering: for Lemma View in the Gloss List View, we need to have glosses in the same Lemma Group sorted
@@ -889,18 +1324,6 @@ class Gloss(MetaModelMixin, models.Model):
             else:
                 translations.append("{}".format(translation.text))
         return ", ".join(translations)
-
-    def display_handedness(self):
-        return self.handedness.name if self.handedness else self.handedness
-
-    def display_domhndsh(self):
-        return self.domhndsh.name if self.domhndsh else self.domhndsh
-
-    def display_subhndsh(self):
-        return self.subhndsh.name if self.subhndsh else self.subhndsh
-
-    def display_locprim(self):
-        return self.locprim.name if self.locprim else self.locprim
 
     def field_labels(self):
         """Return the dictionary of field labels for use in a template"""
@@ -937,7 +1360,7 @@ class Gloss(MetaModelMixin, models.Model):
     bslgloss = models.CharField(_("BSL gloss"), max_length=50, blank=True)
     bslloantf = models.BooleanField(_("BSL loan sign"), null=True, blank=True)
 
-    useInstr = models.CharField(_("Annotation instructions"), max_length=50, blank=True)
+    useInstr = models.CharField(_("Annotation instructions"), max_length=255, blank=True)
     rmrks = models.CharField(_("Remarks"), max_length=50, blank=True)
 
     ########
@@ -951,98 +1374,28 @@ class Gloss(MetaModelMixin, models.Model):
     compound = models.CharField(_("Compound of"), max_length=100, blank=True)  # This field type is a guess.
     comptf = models.BooleanField(_("Compound"), null=True, blank=True)
 
-    # Phonology fields
-    handedness = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.HANDEDNESS},
-                                          field_choice_category=FieldChoice.HANDEDNESS,
-                                          verbose_name=_("Handedness"),
-                                           related_name="handedness")
-
-    weakdrop = models.BooleanField(_("Weak Drop"), null=True, blank=True)
-    weakprop = models.BooleanField(_("Weak Prop"), null=True, blank=True)
-
-    domhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True,
-                                             verbose_name=_("Strong Hand"),
-                                             related_name="strong_hand")
-
-    subhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True,
-                                             verbose_name=_("Weak Hand"),
-                                             related_name="weak_hand")
-
-    # Support for handshape etymology
-    domhndsh_number = models.BooleanField(_("Strong hand number"), null=True, blank=True)
-    domhndsh_letter = models.BooleanField(_("Strong hand letter"), null=True, blank=True)
-    subhndsh_number = models.BooleanField(_("Weak hand number"), null=True, blank=True)
-    subhndsh_letter = models.BooleanField(_("Weak hand letter"), null=True, blank=True)
-
-    final_domhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True,
-                                                   verbose_name=_("Final Dominant Handshape"),
-                                                   related_name="final_dominant_handshape")
-
-    final_subhndsh = models.ForeignKey(Handshape, on_delete=models.SET_NULL, null=True,
-                                                   verbose_name=_("Final Subordinate Handshape"),
-                                                   related_name="final_subordinate_handshape")
-
-    locprim = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.LOCATION},
-                                          field_choice_category=FieldChoice.LOCATION,
-                                          verbose_name=_("Location"),
-                                           related_name="location")
-
-    final_loc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.LOCATION},
-                                          field_choice_category=FieldChoice.LOCATION,
-                                          verbose_name=_("Final Primary Location"),
-                                           related_name="final_primary_location")
-
-    locVirtObj = models.CharField(_("Virtual Object"), blank=True, null=True, max_length=50)
-
-    locsecond = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.LOCATION},
-                                          field_choice_category=FieldChoice.LOCATION,
-                                          verbose_name=_("Secondary Location"),
-                                           related_name="secondary_location")
-
-    initial_secondary_loc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.MINORLOCATION},
-                                          field_choice_category=FieldChoice.MINORLOCATION,
-                                          verbose_name=_("Initial Subordinate Location"),
-                                           related_name="initial_subordinate_location")
-
-    final_secondary_loc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.MINORLOCATION},
-                                          field_choice_category=FieldChoice.MINORLOCATION,
-                                          verbose_name=_("Final Subordinate Location"),
-                                           related_name="final_subordinate_location")
-
-
-    initial_palm_orientation = models.CharField(_("Initial Palm Orientation"), max_length=20, null=True, blank=True)
-    final_palm_orientation = models.CharField(_("Final Palm Orientation"), max_length=20, null=True, blank=True)
-
-    initial_relative_orientation = models.CharField(_("Initial Interacting Dominant Hand Part"), null=True,
-                                                    max_length=20, blank=True)
-    final_relative_orientation = models.CharField(_("Final Interacting Dominant Hand Part"), null=True, max_length=20,
-                                                  blank=True)
-
-    domSF = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.DOMINANTHANDSELECTEDFINGERS},
-                                          field_choice_category=FieldChoice.DOMINANTHANDSELECTEDFINGERS,
-                                          verbose_name="Dominant hand - Selected Fingers",
-                                           related_name="dominant_hand_selected_fingers")
-
-    domFlex = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.DOMINANTHANDFLEXION},
-                                          field_choice_category=FieldChoice.DOMINANTHANDFLEXION,
-                                          verbose_name="Dominant hand - Flexion",
-                                           related_name="dominant_hand_flexion")
-
-    oriChAbd = models.BooleanField(_("Abduction change"), null=True, blank=True)
-    oriChFlex = models.BooleanField(_("Flexion change"), null=True, blank=True)
-
     inWeb = models.BooleanField(_("In the Web dictionary"), default=False)
     isNew = models.BooleanField(_("Is this a proposed new sign?"), null=True, default=False)
     excludeFromEcv = models.BooleanField(_("Exclude from ECV"), default=False)
     release_information = models.CharField(_("Release information"), max_length=128, blank=True, default='')
+
+    def inWeb_to_choice(self):
+        # for use in form choices initial selected
+        if self.inWeb is None:
+            return '0'
+        return '1' if self.inWeb else '0'
+
+    def isNew_to_choice(self):
+        # for use in form choices initial selected
+        if self.isNew is None:
+            return '0'
+        return '1' if self.isNew else '0'
+
+    def excludeFromEcv_to_choice(self):
+        # for use in form choices initial selected
+        if self.excludeFromEcv is None:
+            return '0'
+        return '1' if self.excludeFromEcv else '0'
 
     inittext = models.CharField(max_length=50, blank=True)
 
@@ -1086,98 +1439,9 @@ class Gloss(MetaModelMixin, models.Model):
 
     StemSN = models.IntegerField(null=True, blank=True)
 
-    relatArtic = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.RELATARTIC},
-                                          field_choice_category=FieldChoice.RELATARTIC,
-                                          verbose_name=_("Relation between Articulators"),
-                                           related_name="relation_between_articulators")
-
-    absOriPalm = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.ABSORIPALM},
-                                          field_choice_category=FieldChoice.ABSORIPALM,
-                                          verbose_name=_("Absolute Orientation: Palm"),
-                                           related_name="absolute_orientation_palm")
-
-    absOriFing = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.ABSORIFING},
-                                          field_choice_category=FieldChoice.ABSORIFING,
-                                          verbose_name=_("Absolute Orientation: Fingers"),
-                                           related_name="absolute_orientation_fingers")
-
-    relOriMov = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.RELORIMOV},
-                                          field_choice_category=FieldChoice.RELORIMOV,
-                                          verbose_name=_("Relative Orientation: Movement"),
-                                           related_name="relative_orientation_movement")
-
-    relOriLoc = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.RELORILOC},
-                                          field_choice_category=FieldChoice.RELORILOC,
-                                          verbose_name=_("Relative Orientation: Location"),
-                                           related_name="relative_orientation_location")
-
-    oriCh = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.ORICHANGE},
-                                          field_choice_category=FieldChoice.ORICHANGE,
-                                          verbose_name=_("Orientation Change"),
-                                           related_name="orientation_change")
-
-    handCh = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.HANDSHAPECHANGE},
-                                          field_choice_category=FieldChoice.HANDSHAPECHANGE,
-                                          verbose_name=_("Handshape Change"),
-                                           related_name="handshape_change")
-
-    repeat = models.BooleanField(_("Repeated Movement"), null=True, default=False)
-    altern = models.BooleanField(_("Alternating Movement"), null=True, default=False)
-
-    movSh = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.MOVEMENTSHAPE},
-                                          field_choice_category=FieldChoice.MOVEMENTSHAPE,
-                                          verbose_name=_("Movement Shape"),
-                                           related_name="movement_shape")
-
-    movDir = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.MOVEMENTDIR},
-                                          field_choice_category=FieldChoice.MOVEMENTDIR,
-                                          verbose_name=_("Movement Direction"),
-                                           related_name="movement_direction")
-
-    movMan = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.MOVEMENTMAN},
-                                          field_choice_category=FieldChoice.MOVEMENTMAN,
-                                          verbose_name=_("Movement Manner"),
-                                           related_name="movement_manner")
-
-    contType = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.CONTACTTYPE},
-                                          field_choice_category=FieldChoice.CONTACTTYPE,
-                                          verbose_name=_("Contact Type"),
-                                           related_name="contact_type")
-
-
-    phonOth = models.TextField(_("Phonology Other"), null=True, blank=True)
-
-    mouthG = models.CharField(_("Mouth Gesture"), max_length=50, blank=True)
-    mouthing = models.CharField(_("Mouthing"), max_length=50, blank=True)
-    phonetVar = models.CharField(_("Phonetic Variation"), max_length=50, blank=True)
-
-    locPrimLH = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
-                                          limit_choices_to={'field': FieldChoice.LOCATION},
-                                          field_choice_category=FieldChoice.LOCATION,
-                                          verbose_name=_("Placement Active Articulator LH"),
-                                           related_name="placement_active_articulator_lh")
-
-    locFocSite = models.CharField(_("Placement Focal Site RH"), null=True, blank=True, max_length=5)
-    locFocSiteLH = models.CharField(_("Placement Focal site LH"), null=True, blank=True, max_length=5)
-    initArtOri = models.CharField(_("Orientation RH (initial)"), null=True, blank=True, max_length=5)
-    finArtOri = models.CharField(_("Orientation RH (final)"), null=True, blank=True, max_length=5)
-    initArtOriLH = models.CharField(_("Orientation LH (initial)"), null=True, blank=True, max_length=5)
-    finArtOriLH = models.CharField(_("Orientation LH (final)"), null=True, blank=True, max_length=5)
-
     # Semantic fields
 
-    iconImg = models.CharField(_("Iconic Image"), max_length=50, blank=True)
+    iconImg = models.CharField(_("Iconic Image"), max_length=200, blank=True)
 
     iconType = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
                                           limit_choices_to={'field': FieldChoice.ICONICITY},
@@ -1216,7 +1480,7 @@ class Gloss(MetaModelMixin, models.Model):
                                           verbose_name=_("Valence"),
                                            related_name="valence")
 
-    concConcSet = models.CharField(_("Concepticon Concept Set"), null=True, blank=True, max_length=300)
+    concConcSet = models.CharField(_("Concepticon Concept Set"), null=True, blank=True, max_length=500)
 
     # Frequency fields
     tokNo = models.IntegerField(_("Number of Occurrences"), null=True, blank=True)
@@ -1225,6 +1489,8 @@ class Gloss(MetaModelMixin, models.Model):
     creationDate = models.DateField(_('Creation date'), default=datetime(2015, 1, 1))
     lastUpdated = models.DateTimeField(_('Last updated'), auto_now=True)
     creator = models.ManyToManyField(User)
+    trigger = models.TextField(_("Trigger"), null=True, blank=True)
+
     alternative_id = models.CharField(max_length=50, null=True, blank=True)
 
     @property
@@ -1252,6 +1518,15 @@ class Gloss(MetaModelMixin, models.Model):
             return self.lemma.lemmaidglosstranslation_set.first().text
         except:
             return str(self.id)
+
+    @property
+    def publicationDate(self):
+        if not self.inWeb:
+            return None
+        glossrevision = GlossRevision.objects.filter(gloss__pk=self.pk, field_name='inWeb').order_by('time').last()
+        if not glossrevision or glossrevision.new_value not in ['Yes', 'yes', 'ja', 'Ja', '是', 'true', 'True', True, 1]:
+            return None
+        return glossrevision.time.date()
 
     def num_senses(self):
         senses_for_this_gloss = GlossSense.objects.filter(gloss_pk=self.pk).count()
@@ -1327,13 +1602,11 @@ class Gloss(MetaModelMixin, models.Model):
         return ", ".join([str(sl.name) for sl in self.signlanguage.all()])
 
     def get_morpheme_display(self):
-        from signbank.tools import get_default_annotationidglosstranslation
         simultaneous = self.simultaneous_morphology.filter(parent_gloss__archived__exact=False)
         return ", ".join([get_default_annotationidglosstranslation(sim_morph.morpheme)
                           + ':' + (sim_morph.role if sim_morph.role else '-') for sim_morph in simultaneous])
 
     def get_blendmorphology_display(self):
-        from signbank.tools import get_default_annotationidglosstranslation
         ble_morphemes = [(get_default_annotationidglosstranslation(m.glosses), m.role)
                          for m in self.blend_morphology.filter(parent_gloss__archived__exact=False,
                                                                glosses__archived__exact=False)]
@@ -1345,12 +1618,11 @@ class Gloss(MetaModelMixin, models.Model):
 
     def get_relation_display(self):
         default_language = self.lemma.dataset.default_language.language_code_2char
-        relations_to_signs = Relation.objects.filter(source=self)
-        return ", ".join([x.role + ':' + x.target.annotation_idgloss(default_language)
+        relations_to_signs = Relation.objects.filter(source=self).order_by('target__pk', 'role_fk__machine_value')
+        return ", ".join([x.role_fk.name + ':' + x.target.annotation_idgloss(default_language)
                                    for x in relations_to_signs])
 
     def get_hasComponentOfType_display(self):
-        from signbank.tools import get_default_annotationidglosstranslation
         morphdefs = self.parent_glosses.filter(parent_gloss__archived__exact=False,
                                                morpheme__archived__exact=False)
         return " + ".join([get_default_annotationidglosstranslation(mdef.morpheme) for mdef in morphdefs])
@@ -1366,7 +1638,6 @@ class Gloss(MetaModelMixin, models.Model):
         # To instead show only Yes or No, use the commented out return instead
         # return _('Yes') if (self.blend_morphology.filter(parent_gloss__archived__exact=False,
         #                                                  glosses__archived__exact=False).count() > 0) else _('No')
-        from signbank.tools import get_default_annotationidglosstranslation
         return " + ".join([get_default_annotationidglosstranslation(bm.glosses)
                            for bm in self.blend_morphology.filter(parent_gloss__archived__exact=False,
                                                                   glosses__archived__exact=False)])
@@ -1382,7 +1653,6 @@ class Gloss(MetaModelMixin, models.Model):
             return ""
         glosses_comprising = blend_morphology.parent_gloss.blend_morphology.filter(parent_gloss__archived__exact=False,
                                                                                    glosses__archived__exact=False)
-        from signbank.tools import get_default_annotationidglosstranslation
         display = (get_default_annotationidglosstranslation(blend_morphology.parent_gloss) + ': '
                    + " + ".join([get_default_annotationidglosstranslation(bm.glosses) for bm in glosses_comprising]))
         return display
@@ -1771,100 +2041,28 @@ class Gloss(MetaModelMixin, models.Model):
                 speaker_age_data[speaker_age] = 1
         return speaker_age_data
 
-    def homophones(self):
-        """Return the set of homophones for this gloss ordered by sense number"""
-
-        if self.sense == 1:
-            relations = Relation.objects.filter(role="homophone", target__exact=self).order_by('source__sense')
-            homophones = [rel.source for rel in relations]
-            homophones.insert(0, self)
-            return homophones
-        elif self.sense > 1:
-            # need to find the root and see how many senses it has
-            homophones = self.relation_sources.filter(target__archived__exact=False,
-                                                      source__archived__exact=False,
-                                                      role='homophone', target__sense__exact=1)
-            if len(homophones) > 0:
-                root = homophones[0].target
-                return root.homophones()
-        return []
-
-    def homonyms_count(self):
-
-        homonyms_count = self.relation_sources.filter(target__archived__exact=False,
-                                                      source__archived__exact=False,
-                                                      role='homonym').exclude(target=self).count()
-
-        return homonyms_count
-
-    def synonyms_count(self):
-
-        synonyms_count = self.relation_sources.filter(target__archived__exact=False,
-                                                      source__archived__exact=False,
-                                                      role='synonym').exclude(target=self).count()
-        return synonyms_count
+    def get_relations_of_type(self, role):
+        assert isinstance(role, FieldChoice), "Not a FieldChoice object"
+        if not role.field == 'RelationRole':
+            raise ValueError("Not a RelationRole FieldChoice object")
+        relations_source = Relation.objects.filter(source=self)
+        relations_with_type_role = relations_source.filter(role_fk=role)
+        return relations_with_type_role
 
     def get_synonyms(self):
-        filters = dict(target__archived=False, source__archived=False, role='synonym')
-        synonyms = (rel.target for rel in self.relation_sources.all().filter(**filters).exclude(target=self))
+        relations_source = Relation.objects.filter(source=self)
+        synonym = FieldChoice.query('RelationRole', "Synonym")
+        synonym_relations = relations_source.filter(role_fk__in=synonym)
+        synonyms = [rel.target for rel in synonym_relations]
         return set(synonyms)
 
-    def antonyms_count(self):
+    def get_relations(self):
+        relations = Relation.objects.filter(source=self)
+        return relations
 
-        antonyms_count = self.relation_sources.filter(target__archived__exact=False,
-                                                      source__archived__exact=False,
-                                                      role='antonym').exclude(target=self).count()
-
-        return antonyms_count
-
-    def hyponyms_count(self):
-
-        hyponyms_count = self.relation_sources.filter(target__archived__exact=False,
-                                                      source__archived__exact=False,
-                                                      role='hyponym').exclude(target=self).count()
-
-        return hyponyms_count
-
-    def hypernyms_count(self):
-
-        hypernyms_count = self.relation_sources.filter(target__archived__exact=False,
-                                                       source__archived__exact=False,
-                                                       role='hypernym').exclude(target=self).count()
-
-        return hypernyms_count
-
-    def seealso_count(self):
-
-        seealso_count = self.relation_sources.filter(target__archived__exact=False,
-                                                     source__archived__exact=False,
-                                                     role='seealso').exclude(target=self).count()
-
-        return seealso_count
-
-    def paradigm_count(self):
-
-        paradigm_count = self.relation_sources.filter(target__archived__exact=False,
-                                                      source__archived__exact=False,
-                                                      role='paradigm').exclude(target=self).count()
-
-        return paradigm_count
-
-    def variant_count(self):
-
-        variant_count = self.relation_sources.filter(target__archived__exact=False,
-                                                     source__archived__exact=False,
-                                                     role='variant').exclude(target=self).count()
-
-        return variant_count
-
-    def relations_count(self):
-
-        relations_count = self.relation_sources.filter(
-            target__archived__exact=False,
-            source__archived__exact=False,
-            role__in=['homonym', 'synonyn', 'antonym', 'hyponym', 'hypernym', 'seealso', 'variant']).exclude(target=self).count()
-
-        return relations_count
+    def get_relations_count(self):
+        relations = Relation.objects.filter(source=self)
+        return relations.count()
 
     def has_variants(self):
 
@@ -1916,32 +2114,29 @@ class Gloss(MetaModelMixin, models.Model):
         return pattern_variants
 
     def other_relations(self):
-
-        other_relations = self.relation_sources.filter(
-            target__archived__exact=False,
-            source__archived__exact=False,
-            role__in=['homonym', 'synonyn', 'antonym', 'hyponym', 'hypernym', 'seealso']).exclude(target=self)
-
-        return other_relations
+        relations_source = Relation.objects.filter(source=self)
+        variant = FieldChoice.query('RelationRole', "Variant")
+        relations = relations_source.exclude(role_fk__in=variant)
+        return relations
 
     def variant_relations(self):
-
-        variant_relations = self.relation_sources.filter(target__archived__exact=False,
-                                                         source__archived__exact=False,
-                                                         role__in=['variant']).exclude(target=self)
-
+        relations_source = Relation.objects.filter(source=self)
+        variant = FieldChoice.query('RelationRole', "Variant")
+        variant_relations = relations_source.filter(role_fk__in=variant)
         return variant_relations
 
+    def has_homonyms(self):
+        homonym = FieldChoice.query('RelationRole', "Homonym")
+        homonym_relations = Relation.objects.filter(source=self, role_fk__in=homonym)
+        return homonym_relations.count()
+
     # this function is used by Homonyms List view
-    # a boolean is paired with saved homonym relation targets to tag duplicates
+    # a Boolean is paired with saved homonym relation targets to tag duplicates
     def homonym_relations(self):
-
-        homonym_relations = self.relation_sources.filter(target__archived__exact=False,
-                                                         source__archived__exact=False,
-                                                         role__in=['homonym'])
-
+        relations_source = Relation.objects.filter(source=self)
+        homonym = FieldChoice.query('RelationRole', "Homonym")
+        homonym_relations = relations_source.filter(role_fk__in=homonym)
         homonyms = [x.target for x in homonym_relations]
-
         tagged_homonym_objects = []
         seen = []
         for o in homonyms:
@@ -1951,7 +2146,6 @@ class Gloss(MetaModelMixin, models.Model):
             else:
                 tagged_homonym_objects.append((o, False))
                 seen.append(o.id)
-
         return tagged_homonym_objects
 
     def get_stems(self):
@@ -1977,62 +2171,9 @@ class Gloss(MetaModelMixin, models.Model):
         return stems
 
     def gloss_relations(self):
-
-        variant_relations = self.relation_sources.filter(target__archived__exact=False,
-                                                         source__archived__exact=False,
-                                                         role__in=['variant'])
-
-        other_relations = self.relation_sources.filter(
-            target__archived__exact=False,
-            source__archived__exact=False,
-            role__in=['homonym', 'synonyn', 'antonym', 'hyponym', 'hypernym', 'seealso', 'paradigm'])
-
+        variant_relations = self.variant_relations()
+        other_relations = self.other_relations()
         return other_relations, variant_relations
-
-    def phonology_matrix_homonymns(self, use_machine_value=False):
-        # this method uses string representations for Boolean values
-        # in order to distinguish between null values, False values, and Neutral values
-
-        phonology_dict = dict()
-        for field in FIELDS['phonology']:
-            gloss_field = Gloss._meta.get_field(field)
-            if isinstance(gloss_field, models.CharField) or isinstance(gloss_field, models.TextField):
-                continue
-            field_value = getattr(self, gloss_field.name)
-            if isinstance(field_value, Handshape):
-                if field_value is None:
-                    # this differentiates between null field choice fields (here) versus null Boolean fields
-                    # which get mapped to either 'False' or 'Neutral'
-                    phonology_dict[field] = None
-                else:
-                    phonology_dict[field] = str(field_value.machine_value)
-            elif hasattr(gloss_field, 'field_choice_category'):
-                if field_value is None:
-                    # this differentiates between null field choice fields (here) versus null Boolean fields
-                    # which get mapped to either 'False' or 'Neutral'
-                    phonology_dict[field] = None
-                else:
-                    phonology_dict[field] = str(field_value.machine_value if use_machine_value else field_value.id)
-            else:
-                # gloss_field is a Boolean
-                # TO DO: check these conversions to Strings instead of Booleans
-
-                if field_value is not None:
-                    if field_value:
-                        # machine value is 1
-                        phonology_dict[field] = 'True'
-                    else:
-                        # machine value is 0
-                        phonology_dict[field] = 'False'
-                else:
-                    # machine value is None, for weakdrop and weakprop, this is Neutral
-                    # value is Neutral
-                    if field in settings.HANDEDNESS_ARTICULATION_FIELDS:
-                        phonology_dict[field] = 'Neutral'
-                    else:
-                        phonology_dict[field] = 'False'
-
-        return phonology_dict
 
     def minimal_pairs_tuple(self):
         minimal_pairs_fields = settings.MINIMAL_PAIRS_FIELDS
@@ -2068,18 +2209,8 @@ class Gloss(MetaModelMixin, models.Model):
         focus_gloss_values_tuple = self.minimal_pairs_tuple()
         index_of_handedness = settings.MINIMAL_PAIRS_FIELDS.index('handedness')
         handedness_of_this_gloss = focus_gloss_values_tuple[index_of_handedness]
-
-        # Ignore minimal pairs when the Handedness of this gloss is X, if it's a possible field choice
-        try:
-            handedness_X = str(FieldChoice.objects.get(field='Handedness', name__exact='X').id)
-
-        except ObjectDoesNotExist:
-            # print('minimalpairs_objects: Handedness X is not defined')
-            handedness_X = ''
-
-        empty_handedness = [ str(fc.id) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-','N/A']) ]
-
-        if handedness_of_this_gloss in empty_handedness or handedness_of_this_gloss == handedness_X:
+        empty_or_X_handedness = [str(fc.pk) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-','N/A', 'X'])]
+        if handedness_of_this_gloss in empty_or_X_handedness:
             # ignore gloss with empty or X handedness
             return minimalpairs_objects_list
 
@@ -2104,48 +2235,27 @@ class Gloss(MetaModelMixin, models.Model):
                   Q(**{strong_hand_filter: empty_value})
 
         minimal_pairs_fields_qs = Gloss.objects.select_related('lemma').exclude(
-                id__in=finger_spelling_glosses).exclude(id=self.id).filter(q).exclude(q_empty).exclude(q_number_or_letter)
+                id__in=finger_spelling_glosses).exclude(id=self.pk).filter(q).exclude(q_empty).exclude(q_number_or_letter)
 
         minimal_pairs_fields = settings.MINIMAL_PAIRS_FIELDS
 
         zipped_tuples = zip(minimal_pairs_fields, focus_gloss_values_tuple)
 
+        diff_annotations = {}
         for (field, value_of_this_field) in zipped_tuples:
-            gloss_field = Gloss._meta.get_field(field)
-            if isinstance(gloss_field, models.ForeignKey) and gloss_field.related_model == Handshape:
-                # field is a handshape
-                different_field = 'different_' + field
-                field_compare = field + '__exact'
-                different_case = Case(When(**{ field_compare : value_of_this_field , 'then' : 0 }), default=1, output_field=IntegerField())
-                minimal_pairs_fields_qs = minimal_pairs_fields_qs.annotate(**{ different_field : different_case })
-            elif hasattr(gloss_field, 'field_choice_category'):
-                # field is a choice list
-                different_field = 'different_' + field
-                field_compare = field + '__exact'
-                different_case = Case(When(**{ field_compare : value_of_this_field , 'then' : 0 }), default=1, output_field=IntegerField())
-                minimal_pairs_fields_qs = minimal_pairs_fields_qs.annotate(**{ different_field : different_case })
 
-            else:
-                # field is a Boolean
-                different_field = 'different_' + field
-                field_compare = field + '__exact'
-                if value_of_this_field:
-                    different_case = Case(When(**{ field_compare : True , 'then' : 0 }), default=1, output_field=IntegerField())
+            condition = Q(**{f"{field}__exact": value_of_this_field})
 
-                    minimal_pairs_fields_qs = minimal_pairs_fields_qs.annotate(**{ different_field : different_case })
+            diff_annotations[f"different_{field}"] = Case(
+                When(condition, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
 
-                else:
-                    # Boolean values might be empty, so compare to True and invert
-                    different_case = Case(When(**{ field_compare : True , 'then': 1 }), default=0, output_field=IntegerField())
-
-                    minimal_pairs_fields_qs = minimal_pairs_fields_qs.annotate(**{ different_field : different_case })
-
-        # construct extra filter to check that the number of different fields is exactly 1
-        extra_comparison = ' + '.join('different_'+field for field in minimal_pairs_fields)
-        extra_comparison = '(' + extra_comparison + ') = 1'
-        extra_comparison = [ extra_comparison ]
-
-        minimal_pairs_fields_qs = minimal_pairs_fields_qs.extra(where= extra_comparison )
+        minimal_pairs_fields_qs = minimal_pairs_fields_qs.annotate(**diff_annotations)
+        minimal_pairs_fields_qs = minimal_pairs_fields_qs.annotate(total_differences=reduce(
+                operator.add, (F(f"different_{field}") for field in minimal_pairs_fields)
+                )).filter(total_differences=1)
 
         for o in minimal_pairs_fields_qs:
             # return only the minimal pairs glosses, without the annotations
@@ -2156,7 +2266,6 @@ class Gloss(MetaModelMixin, models.Model):
         return minimalpairs_objects_list
 
     def minimal_pairs_dict(self):
-
         focus_gloss_values_tuple = self.minimal_pairs_tuple()
 
         index_of_handedness = settings.MINIMAL_PAIRS_FIELDS.index('handedness')
@@ -2164,11 +2273,9 @@ class Gloss(MetaModelMixin, models.Model):
 
         minimal_pairs_fields = dict()
 
-        empty_handedness = [str(fc.id) for fc in
-                            FieldChoice.objects.filter(field='Handedness', name__in=['-', 'N/A'])]
-
+        empty_or_X_handedness = [str(fc.id) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-', 'N/A', 'X'])]
         # If handedness is not defined for this gloss, don't bother to look up minimal pairs
-        if handedness_of_this_gloss in empty_handedness:
+        if handedness_of_this_gloss in empty_or_X_handedness:
             return minimal_pairs_fields
 
         # Restrict minimal pairs search if gloss has empty phonology field for Strong Hand
@@ -2206,33 +2313,20 @@ class Gloss(MetaModelMixin, models.Model):
 
         return minimal_pairs_fields
 
-    # Homonyms
-    # these are now defined in settings
-
+    # Homonyms dynamically retrieved as glosses with the same phonology
     def homonym_objects(self):
-
         homonym_objects_list = []
 
         if not self.lemma or not self.lemma.dataset:
-            # take care of glosses without a dataset
             return homonym_objects_list
 
-        phonology_for_gloss = self.phonology_matrix_homonymns()
+        phonology_for_gloss = self.phonology_matrix()
         handedness_of_this_gloss = phonology_for_gloss['handedness']
 
         homonym_objects_list = []
 
-        # Ignore homonyms when the Handedness of this gloss is X, if it's a possible field choice
-        try:
-            handedness_X = str(FieldChoice.objects.get(field='Handedness', name__exact='X').id)
-
-        except ObjectDoesNotExist:
-            # print('homonym_objects: Handedness X is not defined')
-            handedness_X = ''
-
-        empty_handedness = [ str(fc.id) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-','N/A']) ]
-
-        if handedness_of_this_gloss in empty_handedness or handedness_of_this_gloss == handedness_X:
+        empty_or_X_handedness = [str(fc.id) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-','N/A', 'X'])]
+        if handedness_of_this_gloss in empty_or_X_handedness:
             # ignore gloss with empty or X handedness
             return homonym_objects_list
 
@@ -2245,7 +2339,6 @@ class Gloss(MetaModelMixin, models.Model):
 
         for field in minimal_pair_fields + settings.HANDSHAPE_ETYMOLOGY_FIELDS + settings.HANDEDNESS_ARTICULATION_FIELDS:
             value_of_this_field = phonology_for_gloss.get(field)
-
             if value_of_this_field is None and field in foreign_key_fields:
                 # catch not set FK fields
                 comparison = field + '__isnull'
@@ -2280,55 +2373,35 @@ class Gloss(MetaModelMixin, models.Model):
                 q.add(Q(**{comparison: value_of_this_field}), q.AND)
 
         qs = Gloss.objects.select_related('lemma').exclude(id=self.id).filter(q)
-
         for o in qs:
             homonym_objects_list.append(o)
-        #
         return homonym_objects_list
-        # return qs
 
     def homonyms(self):
         #  this function returns a 3-tuple of information about homonymns for this gloss
-
-        homonyms_of_this_gloss = []
-
         if not self.lemma or not self.lemma.dataset:
-            # take care of glosses without a dataset
             return [], [], []
 
-        gloss_homonym_relations = self.relation_sources.filter(target__archived__exact=False,
-                                                               source__archived__exact=False,
-                                                               role='homonym')
+        relations_source = Relation.objects.filter(source=self)
+        homonym = FieldChoice.query('RelationRole', "Homonym")
+        gloss_homonym_relations = relations_source.filter(target__archived__exact=False,
+                                                          source__archived__exact=False,
+                                                          role_fk__in=homonym)
 
         list_of_homonym_relations = [r for r in gloss_homonym_relations]
 
         targets_of_homonyms_of_this_gloss = [r.target for r in gloss_homonym_relations]
 
-        paren = ')'
-
-        phonology_for_gloss = self.phonology_matrix_homonymns()
-
+        phonology_for_gloss = self.phonology_matrix()
         handedness_of_this_gloss = phonology_for_gloss['handedness']
-
-        # Ignore homonyms when the Handedness of this gloss is X, if it's a possible field choice
-        try:
-            handedness_X = str(FieldChoice.objects.get(field='Handedness', name__exact='X').id)
-
-        except ObjectDoesNotExist:
-            print('homonyms: Handedness X is not defined')
-            return [], [], []
-
-        empty_handedness = [ str(fc.id) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-','N/A']) ]
-
-        if handedness_of_this_gloss in empty_handedness or handedness_of_this_gloss == handedness_X:
+        empty_or_X_handedness = [str(fc.id) for fc in FieldChoice.objects.filter(field='Handedness', name__in=['-','N/A', 'X'])]
+        if handedness_of_this_gloss in empty_or_X_handedness:
             # ignore gloss with empty or X handedness
             return [], [], []
 
         handshape_of_this_gloss = phonology_for_gloss['domhndsh']
-
         empty_handshape = [str(fc.machine_value) for fc in
-                            Handshape.objects.filter(name__in=['-', 'N/A'])]
-
+                           Handshape.objects.filter(name__in=['-', 'N/A'])]
         if handshape_of_this_gloss in empty_handshape:
             return [], [], []
 
@@ -2338,11 +2411,11 @@ class Gloss(MetaModelMixin, models.Model):
         saved_but_not_homonyms = []
 
         for r in list_of_homonym_relations:
-            if not r.target in homonyms_of_this_gloss:
-                saved_but_not_homonyms += [r.target]
+            if r.target not in homonyms_of_this_gloss:
+                saved_but_not_homonyms.append(r.target)
         for h in homonyms_of_this_gloss:
-            if not h in targets_of_homonyms_of_this_gloss:
-                homonyms_not_saved += [h]
+            if h not in targets_of_homonyms_of_this_gloss:
+                homonyms_not_saved.append(h)
 
         return homonyms_of_this_gloss, homonyms_not_saved, saved_but_not_homonyms
 
@@ -2368,47 +2441,39 @@ class Gloss(MetaModelMixin, models.Model):
         image_path = self.get_image_path()
         return escape_uri_path(image_path) if image_path else ''
 
+    def get_video_object(self):
+        from signbank.video.models import GlossVideo
+        return GlossVideo.objects.filter(gloss=self, glossvideonme=None, glossvideoperspective=None, version=0).first()
+
     def get_video_path(self, check_file_on_disk=True):
         from signbank.video.models import GlossVideo, get_gloss_path_to_video_file_on_disk, GlossVideoNME, GlossVideoPerspective
-        glossvideos_nme = [gv.id for gv in GlossVideoNME.objects.filter(gloss=self)]
-        glossvideos_persp = [gv.id for gv in GlossVideoPerspective.objects.filter(gloss=self)]
-        glossvideos = GlossVideo.objects.filter(gloss=self,
+        glossvideos = GlossVideo.objects.filter(gloss=self, gloss__archived=False,
                                                 glossvideonme=None,
-                                                glossvideoperspective=None, version=0).exclude(id__in=glossvideos_nme).exclude(id__in=glossvideos_persp)
+                                                glossvideoperspective=None, version=0)
         if glossvideos.count() > 0:
             # in the case of multiple version 0 objects the first is returned
+            # THIS IS A BUG
             return str(glossvideos.first().videofile)
         if not check_file_on_disk:
             return ""
         relative_path = get_gloss_path_to_video_file_on_disk(self)
-        if not relative_path:
-            # there is no video file and no GlossVideo object with version 0 for this gloss
-            return ''
-        # a video with the correct name was found
-        if settings.DEBUG_VIDEOS:
-            print('get_video_path: already existing file without GlossVideo object found: ', relative_path)
-        # there is a video file but no GlossVideo object
-        video = GlossVideo(gloss=self, glossvideonme=None, glossvideoperspective=None, version=0)
-        video.videofile.name = relative_path
-        video.save()
-        video.make_poster_image()
-        if settings.DEBUG_VIDEOS:
-            print('get_video_path: GlossVideo object created for already existing file: ', relative_path)
         return relative_path
-
 
     def get_video(self):
         """Return the video object for this gloss or None if no video available"""
+        from signbank.video.models import detect_video_file_extension
         video_path = self.get_video_path()
         if not video_path:
             return ''
         filepath = os.path.join(settings.WRITABLE_FOLDER, video_path)
-        if os.path.exists(filepath.encode('utf-8')):
-            return video_path
-        return ''
+        if not os.path.exists(filepath):
+            return ''
+        # confirm this is a video file
+        ext = detect_video_file_extension(filepath)
+        return video_path if ext else ''
 
     def get_video_url(self):
-        """return  the url of the video for this gloss which may be that of a homophone"""
+        """return the url of the video for this gloss"""
         video_path = self.get_video()
         return escape_uri_path(video_path) if video_path else ''
 
@@ -2419,70 +2484,136 @@ class Gloss(MetaModelMixin, models.Model):
 
     def add_video(self, user, videofile, recorded):
         # Preventing circular import
-        from signbank.video.models import (GlossVideo, GlossVideoHistory, GlossVideoNME, GlossVideoPerspective,
-                                           get_video_file_path, get_gloss_path_to_video_file_on_disk)
+        from signbank.video.models import (GlossVideo, GlossVideoHistory,
+                                           get_video_file_path, remove_dangling_video_files)
+
+        remove_dangling_video_files(self)
+
+        if not isinstance(videofile, TemporaryUploadedFile) or not isinstance(videofile, File):
+            msg = gettext("No video file supplied for video upload of gloss {glossid}.").format(glossid=self.pk)
+            raise ValidationError(msg)
+
+        # get existing gloss video objects but exclude NME and perspective videos
+        existing_videos = GlossVideo.objects.filter(gloss=self, glossvideonme=None, glossvideoperspective=None).order_by('version')
+        # Update the backup video objects stored in the database
+        for video_object in existing_videos:
+            video_object.reversion()
 
         # Create a new GlossVideo object
-        if isinstance(videofile, File) or videofile.content_type == 'django.core.files.uploadedfile.InMemoryUploadedFile':
-            video = GlossVideo(gloss=self, upload_to=get_video_file_path, glossvideonme=None, glossvideoperspective=None)
-            # Backup the existing video objects stored in the database
-            glossvideos_nme = [gv.id for gv in GlossVideoNME.objects.filter(gloss=self)]
-            glossvideos_persp = [gv.id for gv in GlossVideoPerspective.objects.filter(gloss=self)]
-            # get existing gloss video objects but exclude NME and perspective videos
-            existing_videos = GlossVideo.objects.filter(gloss=self).exclude(
-                id__in=glossvideos_nme).exclude(id__in=glossvideos_persp)
-            # order them by version number
-            existing_videos_all = existing_videos.order_by('version')
-            # revert all the old video objects
-            for video_object in existing_videos_all:
-                video_object.reversion(revert=False)
+        video = GlossVideo(gloss=self, upload_to=get_video_file_path, glossvideonme=None, glossvideoperspective=None)
 
-            # see if there is a file with the correct path that is not referred to by an object
-            already_existing_relative_target_path = get_gloss_path_to_video_file_on_disk(self)
-            if already_existing_relative_target_path:
-                # a video file without a GlossVideo object already exists, remove the file
-                try:
-                    file_system_path = os.path.join(WRITABLE_FOLDER, already_existing_relative_target_path)
-                    os.remove(file_system_path)
-                    if settings.DEBUG_VIDEOS:
-                        print('add_video: already existing file without GlossVideo object deleted: ', file_system_path)
-                except (OSError, PermissionError):
-                    if settings.DEBUG_VIDEOS:
-                        print('add_video: already existing file without GlossVideo object not deleted: ', already_existing_relative_target_path)
-                    pass
-            # Create a GlossVideoHistory object
-            relative_path = get_video_file_path(video, str(videofile), nmevideo=False, perspective='', version=0)
-            if settings.DEBUG_VIDEOS:
-                print('add_video relative_path: ', relative_path)
-            # Save the new videofile in the video object
-            try:
-                video.videofile.save(relative_path, videofile)
-            except OSError:
-                msg = gettext("The video could not be saved in the GlossVideo object for gloss {glossid}.").format(glossid=self.pk)
-                raise ValidationError(msg)
+        # see if there is a file with the correct path that is not referred to by an object
+        relative_path = get_video_file_path(video, str(videofile), nmevideo=False, perspective='', offset=1, version=0)
+        video_file_full_path = os.path.join(WRITABLE_FOLDER, relative_path)
+        if os.path.exists(video_file_full_path):
+            # a video file without a GlossVideo object already exists, remove the file
+            if DEBUG_VIDEOS:
+                print('add_video: the target destination already exists, but no object points to it, erase the file.')
+            os.remove(video_file_full_path)
 
-            self.lastUpdated = DT.datetime.now(tz=get_current_timezone())
-            self.save()
-            video.make_poster_image()
+        video.videofile.save(relative_path, videofile)
 
-            video_file_full_path = os.path.join(WRITABLE_FOLDER, relative_path)
-            glossvideohistory = GlossVideoHistory(action="upload", gloss=self, actor=user,
-                                                  uploadfile=videofile, goal_location=video_file_full_path)
-            glossvideohistory.save()
-            return video
-        else:
-            msg = gettext("A GlossVideo object could not be created for gloss {glossid}.").format(glossid=self.pk)
+        self.lastUpdated = DT.datetime.now(tz=get_current_timezone())
+        self.save()
+        video.make_poster_image()
+
+        glossvideohistory = GlossVideoHistory(action="upload", gloss=self, actor=user,
+                                              uploadfile=videofile, goal_location=video_file_full_path)
+        glossvideohistory.save()
+        return video
+
+    def restore_backup_video(self, videofile, glossvideo):
+        # Preventing circular import
+        from signbank.video.models import (GlossVideo, GlossVideoPerspective, GlossVideoNME, get_video_file_path, filename_matches_non_backup)
+
+        if not glossvideo or not videofile or not isinstance(videofile, File):
+            msg = gettext("File not found.")
             raise ValidationError(msg)
+        if glossvideo.version == 0:
+            msg = gettext("The video object is not a backup file.")
+            raise ValidationError(msg)
+
+        # Create a new GlossVideo object
+        if glossvideo.is_glossvideoperspective():
+            is_primary = False
+            backup_glossvideo_object = glossvideo.glossvideoperspective
+            video = GlossVideoPerspective(gloss=self, perspective=backup_glossvideo_object.perspective,
+                                          upload_to=get_video_file_path, version=0)
+
+            # get existing gloss perspective video objects
+            existing_videos = GlossVideoPerspective.objects.filter(gloss=self,
+                                                                   perspective=backup_glossvideo_object.perspective).exclude(pk=backup_glossvideo_object.pk)
+            # Update the backup video objects stored in the database
+            for video_object in existing_videos:
+                video_object.reversion()
+            relative_path = get_video_file_path(video, str(backup_glossvideo_object), nmevideo=False,
+                                                perspective=backup_glossvideo_object.perspective,
+                                                version=0)
+        elif glossvideo.is_glossvideonme():
+            is_primary = False
+            glossvideo = glossvideo.glossvideonme
+            perspective = '' if glossvideo.is_primary() else glossvideo.perspective
+            video = GlossVideoNME(gloss=self, offset=glossvideo.offset, perspective=perspective,
+                                  upload_to=get_video_file_path, version=0)
+
+            # get existing gloss NME video objects
+            perspective_filter = Q(**{'perspective__in': ['', 'center']}) if glossvideo.is_primary() else Q(**{'perspective': glossvideo.perspective})
+
+            existing_videos = GlossVideoNME.objects.filter(gloss=self, offset=glossvideo.offset).filter(perspective_filter).exclude(pk=glossvideo.pk)
+            # Update the backup video objects stored in the database
+            for video_object in existing_videos:
+                video_object.reversion()
+            relative_path = get_video_file_path(video, str(videofile), nmevideo=True,
+                                                perspective=perspective,
+                                                offset=glossvideo.offset, version=0)
+        else:
+            is_primary = True
+            video = GlossVideo(gloss=self,
+                               upload_to=get_video_file_path, glossvideonme=None, glossvideoperspective=None)
+
+            # get existing gloss video objects but exclude NME and perspective videos
+            existing_videos = GlossVideo.objects.filter(gloss=self, glossvideonme=None, glossvideoperspective=None).exclude(pk=glossvideo.pk).order_by('version')
+            # Update the backup video objects stored in the database
+            for video_object in existing_videos:
+                video_object.reversion()
+            relative_path = get_video_file_path(video, str(videofile), nmevideo=False, perspective='', version=0)
+
+        if settings.DEBUG_VIDEOS:
+            print('restore_backup_video relative_path: ', relative_path)
+
+        # Save the new videofile in the video object
+        try:
+            video.videofile.save(relative_path, videofile)
+        except (OSError, ValueError):
+            msg = gettext("The video could not be saved in the GlossVideo object for gloss {glossid}.").format(glossid=self.pk)
+            raise ValidationError(msg)
+
+        if is_primary:
+            try:
+                video.make_poster_image()
+            except (IOError, OSError, PermissionError):
+                pass
+
+        video_file_full_path = os.path.join(WRITABLE_FOLDER, str(glossvideo.videofile))
+        if os.path.exists(video_file_full_path):
+            if filename_matches_non_backup(self, video_file_full_path):
+                # this gloss video object points to a non-backup video file, just erase the link
+                glossvideo.videofile.name = ""
+        else:
+            glossvideo.videofile.name = ""
+        glossvideo.delete()
+
+        return video
 
     def has_nme_videos(self):
         from signbank.video.models import GlossVideoNME
-        nmevideos = GlossVideoNME.objects.filter(gloss=self)
+        nmevideos = GlossVideoNME.objects.filter(gloss=self, version=0)
         return nmevideos.count()
 
     def get_nme_videos(self):
         # Only retrieve the primary NME video
         from signbank.video.models import GlossVideoNME
-        nmevideos = GlossVideoNME.objects.filter(gloss=self, perspective__in=['', 'center'])
+        nmevideos = GlossVideoNME.objects.filter(gloss=self, perspective__in=['', 'center'], version=0)
         return nmevideos
 
     def get_nme_videos_lookup(self):
@@ -2500,81 +2631,100 @@ class Gloss(MetaModelMixin, models.Model):
     def nme_video_has_left_perspective(self, offset):
         # this is used in the template to conditionally generate code
         from signbank.video.models import GlossVideoNME
-        primary_nmevideo = GlossVideoNME.objects.filter(gloss=self, offset=offset, perspective__in=['', 'center']).first()
+        primary_nmevideo = GlossVideoNME.objects.filter(gloss=self, offset=offset, perspective__in=['', 'center'], version=0).first()
         return primary_nmevideo.has_left_perspective if primary_nmevideo else False
 
     def nme_video_has_right_perspective(self, offset):
         # this is used in the template to conditionally generate code
         from signbank.video.models import GlossVideoNME
-        primary_nmevideo = GlossVideoNME.objects.filter(gloss=self, offset=offset, perspective__in=['', 'center']).first()
+        primary_nmevideo = GlossVideoNME.objects.filter(gloss=self, offset=offset, perspective__in=['', 'center'], version=0).first()
         return primary_nmevideo.has_right_perspective if primary_nmevideo else False
 
-    def add_nme_video(self, user, videofile, new_offset, recorded, perspective='center'):
+    def add_nme_video(self, user, videofile, new_offset, recorded, perspective=''):
         # Preventing circular import
-        from signbank.video.models import GlossVideoNME, GlossVideoHistory, get_video_file_path
+        from signbank.video.models import GlossVideoNME, GlossVideoHistory, get_video_file_path, remove_dangling_video_files
 
-        existing_offsets_for_this_perspective = [nmev.offset for nmev in GlossVideoNME.objects.filter(gloss=self, perspective=perspective)]
-        if new_offset in existing_offsets_for_this_perspective:
-            # override given offset to avoid duplicate usage
-            offset = max(existing_offsets_for_this_perspective)+1
-        else:
-            offset = new_offset
+        remove_dangling_video_files(self)
 
-        if isinstance(videofile, File) or videofile.content_type == 'django.core.files.uploadedfile.InMemoryUploadedFile':
-            video = GlossVideoNME(gloss=self, offset=offset, perspective=perspective, upload_to=get_video_file_path)
-            # Create a GlossVideoHistory object
-            relative_path = get_video_file_path(video, str(videofile), nmevideo=True, perspective=perspective, offset=offset, version=0)
-            video_file_full_path = os.path.join(WRITABLE_FOLDER, relative_path)
-            glossvideohistory = GlossVideoHistory(action="upload", gloss=self, actor=user, 
-                                                  uploadfile=videofile, goal_location=video_file_full_path)
-            glossvideohistory.save()
+        if not isinstance(videofile, TemporaryUploadedFile) or not isinstance(videofile, File):
+            msg = gettext("No video file supplied for NME video upload of gloss {glossid}.").format(glossid=self.pk)
+            raise ValidationError(msg)
 
-            # Save the new videofile in the video object
+        perspective = '' if perspective in ['', 'center'] else perspective
+
+        perspective_filter = Q(**{'perspective': perspective}) if perspective else Q(**{'perspective__in': ['', 'center']})
+
+        existing_nme_videos = GlossVideoNME.objects.filter(gloss=self, offset=new_offset).filter(perspective_filter)
+        for existing_nme_vid in existing_nme_videos:
+            # convert an existing version 0 video for this offset to a backup file
+            existing_nme_vid.reversion()
+
+        video = GlossVideoNME(gloss=self, offset=new_offset, perspective=perspective, upload_to=get_video_file_path)
+        relative_path = get_video_file_path(video, str(videofile), nmevideo=True, perspective=perspective, offset=new_offset, version=0)
+        video_file_full_path = os.path.join(WRITABLE_FOLDER, relative_path)
+        if os.path.exists(video_file_full_path):
+            if DEBUG_VIDEOS:
+                print('add_nme_video: the target destination already exists, but no object points to it, erase the file.')
+            os.remove(video_file_full_path)
+
+        # Save the new videofile in the video object
+        try:
             video.videofile.save(relative_path, videofile)
-        else:
-            return GlossVideoNME(gloss=self, offset=offset, perspective=perspective)
+            video.save()
+        except (ValueError, ValidationError) as e:
+            msg = gettext("Error uploading NME video file supplied for gloss {glossid}.").format(glossid=self.pk)
+            raise ValidationError(msg)
+
+        # Create a GlossVideoHistory object
+        glossvideohistory = GlossVideoHistory(action="upload", gloss=self, actor=user,
+                                              uploadfile=videofile, goal_location=video_file_full_path)
+        glossvideohistory.save()
 
         self.lastUpdated = DT.datetime.now(tz=get_current_timezone())
         self.save()
-        video.save()
 
         return video
 
     def has_perspective_videos(self):
         from signbank.video.models import GlossVideoPerspective
-        perspectivevideos = GlossVideoPerspective.objects.filter(gloss=self)
+        perspectivevideos = GlossVideoPerspective.objects.filter(gloss=self, version=0)
         return perspectivevideos.count()
 
     def get_perspective_videos(self):
         from signbank.video.models import GlossVideoPerspective
-        perspectivevideos = GlossVideoPerspective.objects.filter(gloss=self)
+        perspectivevideos = GlossVideoPerspective.objects.filter(gloss=self, version=0)
         return perspectivevideos
 
     def add_perspective_video(self, user, videofile, new_perspective, recorded):
         # Preventing circular import
-        from signbank.video.models import GlossVideoPerspective, GlossVideoHistory, get_video_file_path
+        from signbank.video.models import GlossVideoPerspective, GlossVideoHistory, get_video_file_path, remove_dangling_video_files
 
-        existing_perspectivevideos = GlossVideoPerspective.objects.filter(gloss=self, perspective=new_perspective)
-        if existing_perspectivevideos.count() > 0:
-            for existing_video in existing_perspectivevideos:
-                existing_video.delete()
-        perspective = str(new_perspective)
-        if isinstance(videofile, File):
-            video = GlossVideoPerspective(gloss=self, perspective=perspective, upload_to=get_video_file_path)
-            # Create a GlossVideoHistory object
-            relative_path = get_video_file_path(video, str(videofile), nmevideo=False, perspective=perspective, offset=1, version=0)
-            if settings.DEBUG_VIDEOS:
-                print('add_perspective_video relative_path: ', relative_path)
-            video_file_full_path = os.path.join(WRITABLE_FOLDER, relative_path)
-            glossvideohistory = GlossVideoHistory(action="upload", gloss=self, actor=user,
-                                                  uploadfile=videofile, goal_location=video_file_full_path)
-            glossvideohistory.save()
+        remove_dangling_video_files(self)
 
-            # Save the new videofile in the video object
-            video.videofile.save(relative_path, videofile)
-        else:
+        if not isinstance(videofile, TemporaryUploadedFile) or not isinstance(videofile, File):
             msg = gettext("No video file supplied for perspective video upload of gloss {glossid}.").format(glossid=self.pk)
             raise ValidationError(msg)
+
+        existing_perspectivevideos = GlossVideoPerspective.objects.filter(gloss=self, perspective=new_perspective, version=0)
+        for existing_video in existing_perspectivevideos:
+            existing_video.reversion()
+        perspective = str(new_perspective)
+
+        video = GlossVideoPerspective(gloss=self, perspective=perspective, upload_to=get_video_file_path)
+        relative_path = get_video_file_path(video, str(videofile), nmevideo=False, perspective=perspective, offset=1, version=0)
+        video_file_full_path = os.path.join(WRITABLE_FOLDER, relative_path)
+        if os.path.exists(video_file_full_path):
+            if DEBUG_VIDEOS:
+                print('add_perspective_video: the target destination already exists, but no object points to it, erase the file.')
+            os.remove(video_file_full_path)
+
+        # Save the new videofile in the video object
+        video.videofile.save(relative_path, videofile)
+
+        # Create a GlossVideoHistory object
+        glossvideohistory = GlossVideoHistory(action="upload", gloss=self, actor=user,
+                                              uploadfile=videofile, goal_location=video_file_full_path)
+        glossvideohistory.save()
 
         self.lastUpdated = DT.datetime.now(tz=get_current_timezone())
         self.save()
@@ -2650,15 +2800,10 @@ class Gloss(MetaModelMixin, models.Model):
 
     def relation_role_choices_json(self):
         """Return JSON for the relation role choice list"""
-
-        return self.options_to_json(RELATION_ROLE_CHOICES)
-
-    def handedness_weak_choices(self):
-        """Return JSON for the etymology choice list"""
-
-        NEUTRALBOOLEANCHOICES = [('1', _('Neutral')), ('2', _('Yes')), ('3', _('No'))]
-
-        return self.options_to_json(NEUTRALBOOLEANCHOICES)
+        d = dict()
+        for rrf in FieldChoice.objects.filter(field='RelationRole', machine_value__gt=1).order_by('name'):
+            d[rrf.name] = rrf.name
+        return json.dumps(d)
 
     @staticmethod
     def variant_role_choices():
@@ -2757,7 +2902,6 @@ except:
 
 @receiver(pre_delete, sender=Gloss, dispatch_uid='gloss_delete_signal')
 def save_info_about_deleted_gloss(sender, instance, using, **kwarsg):
-    from signbank.tools import get_default_annotationidglosstranslation
     default_annotationidglosstranslation = get_default_annotationidglosstranslation(instance)
 
     deleted_gloss = DeletedGlossOrMedia()
@@ -2816,7 +2960,6 @@ def save_info_about_archived_gloss(sender, instance, using, update_fields=[], **
             deleted_gloss_or_media.delete()
         return
 
-    from signbank.tools import get_default_annotationidglosstranslation
     default_annotationidglosstranslation = get_default_annotationidglosstranslation(instance)
     deleted_gloss = DeletedGlossOrMedia()
     deleted_gloss.item_type = 'gloss'
@@ -2831,11 +2974,11 @@ def save_info_about_archived_gloss(sender, instance, using, update_fields=[], **
 # We want to remember some stuff about deleted glosses
 class DeletedGlossOrMedia(models.Model):
     item_type = models.CharField(max_length=5, choices=(('gloss', 'gloss'), ('image', 'image'), ('video', 'video')))
-    idgloss = models.CharField("ID Gloss", max_length=50)
-    annotation_idgloss = models.CharField("Annotation ID Gloss", max_length=30)
+    idgloss = models.CharField("ID Gloss", max_length=400)
+    annotation_idgloss = models.CharField("Annotation ID Gloss", max_length=50)
     old_pk = models.IntegerField()
 
-    filename = models.CharField(max_length=100, blank=True)  # For media only
+    filename = models.CharField(max_length=500, blank=True)  # For media only
 
     deletion_date = models.DateField(default=date.today)
 
@@ -2887,27 +3030,35 @@ def post_remove_sense_reorder(sender, instance, **kwargs):
     instance.reorder_senses()
 
 
-class Relation(models.Model):
+class Relation(MetaModelMixin, models.Model):
     """A relation between two glosses"""
 
     source = models.ForeignKey(Gloss, related_name="relation_sources", on_delete=models.CASCADE)
     target = models.ForeignKey(Gloss, related_name="relation_targets", on_delete=models.CASCADE)
     role = models.CharField(max_length=20, choices=RELATION_ROLE_CHOICES)
+    role_fk = FieldChoiceForeignKey(FieldChoice, on_delete=models.SET_NULL, null=True,
+                                    limit_choices_to={'field': FieldChoice.RELATIONROLE},
+                                    field_choice_category=FieldChoice.RELATIONROLE,
+                                    verbose_name=_("Relation Role"), related_name="relation_role")
 
     class Admin:
-        list_display = ['source', 'role', 'target']
+        list_display = ['source', 'role_fk__name', 'target']
         search_fields = ['source__idgloss', 'target__idgloss']
 
     class Meta:
         ordering = ['source']
 
-    def get_reverse_role(role):
-        if role == 'hyponym':
-            return 'hypernym'
-        elif role == 'hypernym':
-            return 'hyponym'
-        else:
-            return role
+    def get_role_display(self):
+        return self.role_fk.name if self.role_fk else '-'
+
+    def get_reverse_role(self):
+        return self.role_fk.reverse_relation_role()
+
+    @property
+    def is_transitive(self):
+        if not self.role_fk:
+            return False
+        return self.role_fk.has_name('RelationRole', "Synonym")
 
     def get_target_display(self):
         default_language = self.target.lemma.dataset.default_language.language_code_2char
@@ -2949,6 +3100,17 @@ class Morpheme(Gloss):
         # We won't use this method in the interface but leave it for debugging purposes
 
         return self.idgloss
+
+    def to_string(self):
+        morpheme_type = f' ({self.mrpType.name})' if self.mrpType else ''
+        translations = []
+        count_dataset_languages = self.lemma.dataset.translation_languages.all().count() if self.lemma and self.lemma.dataset else 0
+        for translation in self.annotationidglosstranslation_set.all():
+            if settings.SHOW_DATASET_INTERFACE_OPTIONS and count_dataset_languages > 1:
+                translations.append("{}: {}".format(translation.language, translation.text))
+            else:
+                translations.append("{}".format(translation.text))
+        return ", ".join(translations) + f'{morpheme_type}'
 
     def get_mrpType_display(self):
         # to avoid extra code in the template, return '-' if the type has not been set
@@ -3140,6 +3302,17 @@ class OtherMedia(MetaModelMixin, models.Model):
     path = models.CharField(max_length=100)
     description = models.TextField(null=True, blank=True, verbose_name=_("Description/Explanation"))
 
+    def get_type_display(self):
+        return self.type.name if self.type else '-'
+
+    def description_text(self):
+        stripped_text = str(self.description).strip() if self.description else ''
+        if '\n' in stripped_text:
+            # this function is used for displaying notes in the CSV update
+            # this makes mysterious differences in old and new values visible
+            stripped_text = stripped_text.replace('\n', '<br>')
+        return stripped_text
+
     def get_othermedia_path(self, gloss_id, check_existence=False):
         # read only method
         """Returns a tuple (media_okay, path, filename) """
@@ -3186,15 +3359,14 @@ class Dataset(MetaModelMixin, models.Model):
     translation_languages = models.ManyToManyField("Language", help_text="These languages are shown as options"
                                                                          "for translation equivalents.")
     default_language = models.ForeignKey('Language', on_delete=models.DO_NOTHING,
-                                         related_name='datasets_with_default_language',
-                                         null=True)
+                                         related_name='datasets_with_default_language', null=True)
     description = models.TextField()
     conditions_of_use = models.TextField(blank=True, help_text="Conditions of Use. Content license."
                                                                "This is different than the software code license.")
     copyright = models.TextField(blank=True, help_text="Copyright. Content license."
                                                        "This is different than the software code license.")
     reference = models.TextField(blank=True, help_text="")
-    acronym = models.CharField(max_length=10, blank=True, help_text="Abbreviation for the dataset")
+    acronym = models.CharField(max_length=50, blank=True, help_text="Abbreviation for the dataset")
     owners = models.ManyToManyField(User, help_text="Users responsible for the dataset content.")
 
     exclude_choices = models.ManyToManyField('FieldChoice', help_text="Exclude these field choices", blank=True)
@@ -3203,12 +3375,6 @@ class Dataset(MetaModelMixin, models.Model):
                                             field_choice_category=FieldChoice.OTHERMEDIATYPE,
                                             verbose_name=_("Prominent Media Type"), related_name='prominent_media')
     use_provenance = models.BooleanField(default=False, help_text=_("Use provenance model"))
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        # Keep original acronym for changes to GlossVideos
-        self._initial = model_to_dict(self, fields=['acronym', 'default_language'])
 
     def __str__(self):
         return self.acronym
@@ -3404,20 +3570,47 @@ class SignbankAPIToken(models.Model):
     Overrides the Token model to use the
     non-built-in user model
     """
-    api_token = models.CharField(max_length=16,
+    # only the SHA-256 hash of the token is stored, the token itself is shown once on creation
+    api_token = models.CharField(max_length=64, db_index=True, editable=False,
                                  verbose_name=_("Token"))
     signbank_user = models.ForeignKey(User, verbose_name=_("Signbank User"), related_name='tokens',
                                       on_delete=models.CASCADE)
     created = models.DateTimeField(_("Created"), auto_now_add=True)
+    name = models.CharField(_("Name"), max_length=100, blank=True,
+                            help_text=_("A label to recognise the token by, e.g. the script or machine using it"))
+    prefix = models.CharField(_("Prefix"), max_length=8, blank=True, editable=False,
+                              help_text=_("The first characters of the token, to help identify it"))
+    expires_at = models.DateTimeField(_("Expires"), null=True, blank=True,
+                                      help_text=_("Leave empty for a token that does not expire"))
+    last_used_at = models.DateTimeField(_("Last used"), null=True, blank=True, editable=False)
+    is_active = models.BooleanField(_("Active"), default=True,
+                                    help_text=_("Inactive tokens are rejected by the API"))
+    read_only = models.BooleanField(_("Read only"), default=False,
+                                    help_text=_("Read only tokens can only be used for GET requests"))
+    rate_limit = models.PositiveIntegerField(_("Rate limit"), null=True, blank=True,
+                                             help_text=_("Maximum number of requests per hour. "
+                                                         "Leave empty to use the site default."))
 
     class Meta:
-        verbose_name = _("Token")
-        verbose_name_plural = _("Tokens")
+        verbose_name = _("API Token")
+        verbose_name_plural = _("API Tokens")
+        ordering = ['-created']
 
     def __str__(self):
-        # only show creation date when used as a string
-        creation_date = self.created.strftime("%Y-%m-%d")
-        return creation_date
+        # never show the (hashed) token itself
+        label = self.name or self.created.strftime("%Y-%m-%d")
+        if self.prefix:
+            return f"{label} ({self.prefix}...)"
+        return label
+
+    def is_expired(self):
+        return self.expires_at is not None and self.expires_at <= timezone.now()
+
+    def effective_rate_limit(self):
+        """The maximum number of requests per hour for this token, or None for unlimited"""
+        if self.rate_limit:
+            return self.rate_limit
+        return getattr(settings, 'API_TOKEN_DEFAULT_RATE_LIMIT', None)
 
 
 class Affiliation(models.Model):
@@ -3475,7 +3668,10 @@ class UserProfile(models.Model):
         return 'Profile for ' + str(self.user)
 
 
-def create_user_profile(sender, instance, created, **kwargs):
+def create_user_profile(sender, instance, created, raw, **kwargs):
+    if raw:
+        # a fixture is being loaded
+        return
     if created:
         UserProfile.objects.create(user=instance)
 
@@ -3505,7 +3701,7 @@ class DerivationHistoryTranslation(models.Model):
 
 class AnnotationIdglossTranslation(models.Model):
     """An annotation ID Gloss"""
-    text = models.CharField(_("Annotation ID Gloss"), max_length=30, help_text="""
+    text = models.CharField(_("Annotation ID Gloss"), max_length=100, help_text="""
         This is the name of a sign used by annotators when glossing the corpus in
         an ELAN annotation file.""")
     gloss = models.ForeignKey("Gloss", on_delete=models.CASCADE)
@@ -3515,8 +3711,6 @@ class AnnotationIdglossTranslation(models.Model):
         unique_together = (("gloss", "language"),)
 
     def __init__(self, *args, **kwargs):
-        if 'dataset' in kwargs:
-            self.dataset = kwargs.pop('dataset')
         super(AnnotationIdglossTranslation, self).__init__(*args, **kwargs)
 
     def save(self, *args, **kwargs):
@@ -3602,7 +3796,7 @@ class LemmaIdgloss(MetaModelMixin, models.Model):
 
 class LemmaIdglossTranslation(models.Model):
     """A Lemma ID Gloss"""
-    text = models.CharField(_("Lemma ID Gloss translation"), max_length=30, help_text="""The lemma translation text.""")
+    text = models.CharField(_("Lemma ID Gloss translation"), max_length=100, help_text="""The lemma translation text.""")
     lemma = models.ForeignKey("LemmaIdgloss", on_delete=models.CASCADE)
     language = models.ForeignKey("Language", on_delete=models.CASCADE)
 
@@ -3646,8 +3840,8 @@ class GlossRevision(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     time = models.DateTimeField()
     field_name = models.CharField(max_length=100)
-    old_value = models.CharField(blank=True, max_length=100)
-    new_value = models.CharField(blank=True, max_length=100)
+    old_value = models.CharField(blank=True, max_length=500)
+    new_value = models.CharField(blank=True, max_length=500)
 
     def __str__(self):
 
@@ -4090,6 +4284,26 @@ CATEGORY_MODELS_MAPPING = {
 }
 
 
+# setting for the Gloss Edit template
+GLOSS_FIELDS_UPDATES = ['release_information', 'trigger', 'dialect', 'useInstr', 'wordClass',
+                        'handedness', 'domhndsh', 'subhndsh', 'handCh',
+                        'relatArtic', 'locprim', 'contType', 'movSh', 'movDir',
+                        'repeat', 'altern',
+                        'relOriMov', 'relOriLoc', 'oriCh',
+                        'locVirtObj', 'phonOth', 'mouthG', 'mouthing', 'phonetVar',
+                        'weakdrop', 'weakprop',
+                        'domhndsh_letter_or_number', 'subhndsh_letter_or_number',
+                        'semField', 'derivHist', 'namEnt', 'valence', 'iconImg', 'concConcSet',
+                        'inWeb', 'isNew', 'excludeFromEcv']
+PHONOLOGY_FIELDS_UPDATES = ['handedness', 'domhndsh', 'subhndsh', 'handCh',
+                            'relatArtic', 'locprim', 'contType', 'movSh', 'movDir',
+                            'repeat', 'altern',
+                            'relOriMov', 'relOriLoc', 'oriCh',
+                            'locVirtObj', 'phonOth', 'mouthG', 'mouthing', 'phonetVar',
+                            'weakdrop', 'weakprop',
+                            'domhndsh_letter_or_number', 'subhndsh_letter_or_number']
+
+
 class AnnotatedGloss(MetaModelMixin, models.Model):
     """An annotated gloss belongs to one annotated sentences"""
     gloss = models.ForeignKey("Gloss", on_delete=models.CASCADE)
@@ -4384,3 +4598,65 @@ class GlossProvenance(models.Model):
 
     def provenance_tuple(self):
         return self.get_method_display(), self.provenance_text()
+
+
+class PhonologicalVariation(Phonology):
+
+    gloss = models.ForeignKey("Gloss", on_delete=models.CASCADE)
+
+    # 0 is reserved for the primary gloss
+    variation = models.IntegerField(default=0)
+
+    class Meta:
+        unique_together = (("gloss", "variation"),)
+        ordering = ['gloss', 'variation']
+
+    def add_video(self, user, videofile):
+        # Preventing circular import
+        from signbank.video.models import (PhonologicalVariationVideo,
+                                           get_phonologicalvariation_video_file_path)
+
+        if not isinstance(videofile, File):
+            msg = gettext("No video file supplied for video upload of variation video {variationid}.").format(variationid=self.pk)
+            raise ValidationError(msg)
+
+        # get existing video objects for this variation and delete them
+        existing_phonological_variation_videos = PhonologicalVariationVideo.objects.filter(variation=self).order_by('pk')
+        for video in existing_phonological_variation_videos:
+            video.delete()
+
+        # Create a new video object
+        video = PhonologicalVariationVideo(variation=self)
+        video.save()
+
+        relative_path = get_phonologicalvariation_video_file_path(video, str(videofile))
+        video.videofile.save(relative_path, videofile)
+        self.save()
+        return video
+
+    def get_video(self):
+        """Return the video object for this gloss or None if no video available"""
+        from signbank.video.models import PhonologicalVariationVideo
+
+        existing_video = PhonologicalVariationVideo.objects.filter(variation=self).order_by('-pk').first()
+
+        if not existing_video:
+            return ''
+
+        video_path = str(existing_video.videofile)
+        filepath = os.path.join(settings.WRITABLE_FOLDER, video_path)
+
+        if not os.path.exists(filepath):
+            return ''
+
+        return video_path
+
+    def has_video(self):
+        from signbank.video.models import PhonologicalVariationVideo
+
+        return PhonologicalVariationVideo.objects.filter(variation=self).exists()
+
+    def get_video_url(self):
+        """return the url of the video for this gloss"""
+        video_path = self.get_video()
+        return escape_uri_path(video_path) if video_path else ''

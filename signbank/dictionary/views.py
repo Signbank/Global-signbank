@@ -1,15 +1,17 @@
 import os.path
 import datetime as DT
+from datetime import date
 import csv
 import time
 import sys
 import re
 import json
 
+from django.utils import timezone
 from django.db import models
 from django.db.models import OuterRef, Subquery, Count, Prefetch
 from django.http import (HttpResponse, HttpResponseRedirect, HttpResponseBadRequest, HttpResponseNotAllowed,
-                         Http404, JsonResponse)
+                         Http404, JsonResponse, HttpResponseForbidden)
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
@@ -30,7 +32,7 @@ import guardian
 from guardian.shortcuts import get_user_perms, get_objects_for_user
 from wsgiref.util import FileWrapper
 
-from signbank.settings.server_specific import (PREFIX_URL, WRITABLE_FOLDER, GLOSS_VIDEO_DIRECTORY, GLOSS_IMAGE_DIRECTORY,
+from signbank.settings.server_specific import (URL, PREFIX_URL, WRITABLE_FOLDER, GLOSS_VIDEO_DIRECTORY, GLOSS_IMAGE_DIRECTORY,
                                                SHOW_DATASET_INTERFACE_OPTIONS, SIGNBANK_PACKAGES_FOLDER,
                                                LANGUAGE_CODE, USE_HANDSHAPE, HANDSHAPE_IMAGE_DIRECTORY,
                                                USE_REGULAR_EXPRESSIONS,
@@ -43,7 +45,7 @@ from signbank.video.forms import VideoUploadForGlossCreateForm
 from signbank.dictionary.models import (Dataset, Language, Gloss, Morpheme, LemmaIdgloss, LemmaIdglossTranslation,
                                         Handshape, SignLanguage, AnnotatedSentence,
                                         AnnotationIdglossTranslation, FieldChoice, AffiliatedUser, AffiliatedGloss,
-                                        DeletedGlossOrMedia,
+                                        DeletedGlossOrMedia, get_default_annotationidglosstranslation,
                                         get_default_language_id, CATEGORY_MODELS_MAPPING)
 from signbank.dictionary.forms import (LemmaCreateForm, GlossCreateForm, MorphemeCreateForm, ImageUploadForHandshapeForm,
                                        ImageUploadForGlossForm, CSVUploadForm)
@@ -52,21 +54,21 @@ from signbank.dictionary.update_csv import (update_simultaneous_morphology, upda
                                             update_sequential_morphology, subst_relations, subst_foreignrelations,
                                             update_tags, subst_notes, subst_semanticfield)
 from signbank.dictionary.context_data import get_selected_datasets
-from signbank.tools import (get_two_letter_dir, get_default_annotationidglosstranslation,
+from signbank.tools import (get_two_letter_dir,
                             get_dataset_languages, get_datasets_with_public_glosses,
                             create_gloss_from_valuedict, compare_valuedict_to_gloss, compare_valuedict_to_lemma,
                             create_zip_with_json_files,
                             detect_delimiter,
                             split_csv_lines_header_body,
                             split_csv_lines_sentences_header_body, create_sentence_from_valuedict,
-                            get_deleted_gloss_or_media_data, get_gloss_data)
+                            get_deleted_gloss_or_media_data, get_gloss_data, add_relations_to_revision_history)
 from signbank.dictionary.field_choices import fields_to_fieldcategory_dict
 from signbank.csv_interface import (csv_create_senses, csv_update_sentences, csv_create_sentence, required_csv_columns,
                                     choice_fields_choices)
 from signbank.dictionary.translate_choice_list import (machine_value_to_translated_human_value,
                                                        choicelist_queryset_to_translated_dict)
 from signbank.abstract_machine import get_interface_language_api
-from signbank.api_token import put_api_user_in_request
+from signbank.api_token import put_api_user_in_request_read_only
 from signbank.dictionary.gloss_revision import pretty_print_revisions
 from signbank.dictionary.adminviews import show_warning
 
@@ -317,14 +319,9 @@ def missing_video_list(selected_datasets):
                 yield gloss, gloss_video_path
 
 
+@login_required
 def missing_video_view(request):
     """A view for the above list"""
-
-    # check that the user is logged in
-    if not request.user.is_authenticated:
-        messages.add_message(request, messages.ERROR, _('Please login to use this functionality.'))
-        return HttpResponseRedirect(PREFIX_URL + '/datasets/available')
-
     selected_datasets = get_selected_datasets(request)
 
     glosses = missing_video_list(selected_datasets)
@@ -333,6 +330,7 @@ def missing_video_view(request):
                               {'glosses': glosses})
 
 
+@login_required
 def try_code(request, pk):
     """A view for the developer to try out senses for a particular gloss"""
     context = {}
@@ -390,6 +388,7 @@ def try_code(request, pk):
 
 
 # this method is called from the Signbank menu bar
+@login_required
 def add_new_sign(request):
     if not request.user.has_perm('dictionary.add_gloss'):
         raise PermissionDenied
@@ -429,6 +428,7 @@ def add_new_sign(request):
     return render(request, 'dictionary/add_gloss.html', context)
 
 
+@login_required
 def add_new_morpheme(request):
 
     context = {}
@@ -460,6 +460,7 @@ def add_new_morpheme(request):
     return render(request,'dictionary/add_morpheme.html',context)
 
 
+@login_required
 def import_csv_create(request):
     user = request.user
     user_datasets = guardian.shortcuts.get_objects_for_user(user, 'change_dataset', Dataset)
@@ -865,6 +866,7 @@ def import_csv_create(request):
                    'SHOW_DATASET_INTERFACE_OPTIONS': SHOW_DATASET_INTERFACE_OPTIONS})
 
 
+@login_required
 def import_csv_update(request):
     user = request.user
     user_datasets = guardian.shortcuts.get_objects_for_user(user, 'change_dataset', Dataset)
@@ -876,6 +878,31 @@ def import_csv_update(request):
     required_columns, language_fields, optional_columns = required_csv_columns(dataset_languages, 'update_gloss')
 
     list_choice_fields_choices = choice_fields_choices()
+
+    all_selected_datasets_have_change_permission = all([ds in user_datasets for ds in selected_datasets])
+
+    if selected_datasets.count() > 1 and not all_selected_datasets_have_change_permission:
+        # if more than one dataset is selected, only allowed if the user has change permission for all selected datasets, otherwise only one should be selected
+        feedback_message = _('Please select only one dataset.')
+        messages.add_message(request, messages.ERROR, feedback_message)
+
+        return render(request, 'dictionary/import_csv_update.html',
+                      {'form': CSVUploadForm(), 'stage': 0, 'changes': [],
+                       'creation': [],
+                       'gloss_already_exists': [],
+                       'error': [],
+                       'dataset_languages': dataset_languages,
+                       'selected_datasets': selected_datasets,
+                       'optional_columns': optional_columns,
+                       'choice_fields_choices': list_choice_fields_choices,
+                       'translation_languages_dict': {},
+                       'seen_datasets': [],
+                       'USE_REGULAR_EXPRESSIONS': USE_REGULAR_EXPRESSIONS,
+                       'SHOW_DATASET_INTERFACE_OPTIONS': SHOW_DATASET_INTERFACE_OPTIONS})
+
+    dataset = selected_datasets.first()
+
+    dataset_languages = dataset.translation_languages.all()
 
     translation_languages_dict = {}
     # this dictionary is used in the template, it maps each dataset to a list of
@@ -890,6 +917,7 @@ def import_csv_update(request):
 
     seen_datasets = []
     seen_dataset_names = []
+    earlier_updates_same_csv = []
 
     # fatal errors are duplicate column headers, data in columns without headers
     # column headers that do not correspond to database fields
@@ -906,8 +934,6 @@ def import_csv_update(request):
     error = []
     creation = []
     gloss_already_exists = []
-    earlier_updates_same_csv = []
-    earlier_updates_lemmaidgloss = {}
 
     encoding_error = False
 
@@ -918,8 +944,8 @@ def import_csv_update(request):
     with override(LANGUAGE_CODE):
         columns_to_skip = {field.verbose_name: field for field in gloss_fields if field.name in FIELDS['frequency']}
 
-    # this is needed to make sure the interface shows the correct language
-    activate(request.LANGUAGE_CODE)
+    # # this is needed to make sure the interface shows the correct language
+    # activate(request.LANGUAGE_CODE)
 
     # Process Input File
     if len(request.FILES) > 0:
@@ -1117,16 +1143,7 @@ def import_csv_update(request):
                 # break out of enumerate csv lines
                 # Dataset or Signbank ID data for configuring updates in the next step is compromised
                 break
-            # The Lemma ID Gloss may already exist.
-            lemmaidglosstranslations = {}
-            contextual_error_messages_lemmaidglosstranslations = []
-            for language in dataset.translation_languages.all():
-                language_name = getattr(language, DEFAULT_LANGUAGE_HEADER_COLUMN['English'])
-                column_name = "Lemma ID Gloss (%s)" % language_name
-                if column_name in value_dict:
-                    lemma_idgloss_value = value_dict[column_name].strip()
-                    # also stores empty values
-                    lemmaidglosstranslations[language] = lemma_idgloss_value
+
             # updating glosses
             try:
                 gloss = Gloss.objects.select_related().get(pk=pk, archived=False)
@@ -1135,36 +1152,66 @@ def import_csv_update(request):
                 error.append(e)
                 continue
 
-            if gloss.lemma.dataset != dataset:
-                e1 = gettext('Row {row}: The Dataset column ({acronym}) does not correspond to that of the Signbank ID ({glossid})').format(row=str(nl+2), acronym=dataset.acronym, glossid=str(pk))
-                error.append(e1)
-                # ignore the rest of the row
+            if gloss.pk in earlier_updates_same_csv:
+                e = gettext("Row {row}: Signbank ID {glossid} already seen.").format(row=str(nl+2), glossid=str(gloss.pk))
+                error.append(e)
                 continue
-            # dataset is the same
+            else:
+                earlier_updates_same_csv.append(gloss.pk)
 
-            # If there are changes in the LemmaIdglossTranslation, the changes should refer to another LemmaIdgloss
-            current_lemmaidglosstranslations = {}
-            for language in gloss.lemma.dataset.translation_languages.all():
-                lemma_translation = LemmaIdglossTranslation.objects.filter(language=language, lemma=gloss.lemma).first()
-                current_lemmaidglosstranslations[language] = lemma_translation.text if lemma_translation else ''
-            if lemmaidglosstranslations \
-                    and current_lemmaidglosstranslations != lemmaidglosstranslations:
-                help = gettext("Row {row}: Attempt to update Lemma translations for Signbank ID {glossid}. Use Import CSV Lemma Update instead.").format(row=str(nl+2), glossid=str(pk))
-                error.append(help)
+            def get_current_lemma_translations(lemma):
+                """Return {language: text} for every translation language of the lemma's dataset."""
+                languages = lemma.dataset.translation_languages.all()
+                stored = {t.language_id: t.text for t in lemma.lemmaidglosstranslation_set.all()}
+                return {language: stored.get(language.pk, '') for language in languages}
+
+            def differs_only_by_whitespace(csv_translations, current_translations):
+                """True if some stored text equals the CSV text once its surrounding whitespace is stripped."""
+                for language, csv_text in csv_translations.items():
+                    stored_text = current_translations.get(language)
+                    if stored_text is not None and stored_text != csv_text and stored_text.strip() == csv_text:
+                        return True
+                return False
+
+            # retrieve the values in the lemma translation columns of the csv for this gloss row
+            lemmaidglosstranslations = {}
+            for language in dataset.translation_languages.all():
+                language_name = getattr(language, DEFAULT_LANGUAGE_HEADER_COLUMN['English'])
+                column_name = "Lemma ID Gloss (%s)" % language_name
+                if column_name in value_dict:
+                    lemma_idgloss_value = value_dict[column_name].strip()
+                    # also stores empty values
+                    lemmaidglosstranslations[language] = lemma_idgloss_value
+            
+            current_lemmaidglosstranslations = get_current_lemma_translations(gloss.lemma)
+
+            if lemmaidglosstranslations and lemmaidglosstranslations != current_lemmaidglosstranslations:
+                if differs_only_by_whitespace(lemmaidglosstranslations, current_lemmaidglosstranslations):
+                    hint = gettext("There are white space characters at the start or end of the text in the database.")
+                else:
+                    hint = gettext("Use Import CSV Lemma Update instead.")
+
+                error.append(gettext("Row {row}: Attempt to update Lemma translations for Signbank ID {glossid}.")
+                             .format(row=nl + 2, glossid=pk))
+                error.append(
+                    gettext("The stored lemma translations differ from those in the CSV: {lemmaidglosstranslations}.")
+                    .format(lemmaidglosstranslations=current_lemmaidglosstranslations))
+                error.append(hint)
                 continue
 
             try:
-                (changes_found, errors_found, earlier_updates_same_csv, earlier_updates_lemmaidgloss) = \
-                            compare_valuedict_to_gloss(value_dict, gloss.id, user_datasets_names, nl,
-                                                       earlier_updates_same_csv, earlier_updates_lemmaidgloss,
+                (changes_found, errors_found, fatal_error) = \
+                            compare_valuedict_to_gloss(value_dict, gloss, user_datasets_names, nl, request.LANGUAGE_CODE,
                                                        notes_toggle, notes_assign_toggle,
                                                        semfield_toggle, semfield_assign_toggle, tags_toggle)
                 changes += changes_found
 
-                if len(errors_found):
-                    # more than one error found
+                if errors_found:
                     errors_found_string = '\n'.join(errors_found)
-                    error.append(errors_found_string)
+                    error += [errors_found_string]
+
+                if fatal_error:
+                    break
 
             except KeyError as e:
 
@@ -1265,7 +1312,7 @@ def import_csv_update(request):
 
                 new_human_value_list = [v.strip() for v in new_value.split(',')]
 
-                update_dialect(gloss,None,new_human_value_list)
+                update_dialect(request.user, gloss,None,new_human_value_list)
                 gloss.save()
                 continue
 
@@ -1307,7 +1354,12 @@ def import_csv_update(request):
 
                 new_human_value_list = [v.strip() for v in new_value.split(',')]
 
-                subst_relations(gloss, new_human_value_list)
+                # Any errors will already be found at stage 0; the error checking is done again for type checking
+                errors_found, original_glosses_display = subst_relations(gloss, new_human_value_list)
+                add_relations_to_revision_history(request.user, gloss, original_glosses_display)
+                if errors_found:
+                    errors_found_string = '\n'.join(errors_found)
+                    error.append(errors_found_string)
                 continue
 
             if fieldname == 'Relations to foreign signs':
@@ -1395,6 +1447,7 @@ def import_csv_update(request):
                    'SHOW_DATASET_INTERFACE_OPTIONS': SHOW_DATASET_INTERFACE_OPTIONS})
 
 
+@login_required
 def import_csv_lemmas(request):
     user = request.user
     user_datasets = guardian.shortcuts.get_objects_for_user(user, 'change_dataset', Dataset)
@@ -1706,6 +1759,7 @@ def switch_to_language(request,language):
     return HttpResponse('OK')
 
 
+@login_required
 def create_citation_image(request, pk):
     if 'HTTP_REFERER' in request.META:
         url = request.META['HTTP_REFERER']
@@ -1722,6 +1776,7 @@ def create_citation_image(request, pk):
     return redirect(url)
 
 
+@login_required
 def generate_video_stills_for_gloss(request, pk):
     if 'HTTP_REFERER' in request.META:
         url = request.META['HTTP_REFERER']
@@ -1738,6 +1793,7 @@ def generate_video_stills_for_gloss(request, pk):
     return redirect(url)
 
 
+@login_required
 def save_chosen_still_for_gloss(request, pk):
 
     gloss = get_object_or_404(Gloss, pk=pk, archived=False)
@@ -1770,6 +1826,7 @@ def save_chosen_still_for_gloss(request, pk):
     return JsonResponse({'redirect_url': redirect_url})
 
 
+@login_required
 @require_http_methods(["POST"])
 def add_image(request):
 
@@ -1853,6 +1910,7 @@ def add_image(request):
     return redirect(redirect_url)
 
 
+@login_required
 @require_http_methods(["POST"])
 def delete_image(request, pk):
 
@@ -1881,6 +1939,7 @@ def delete_image(request, pk):
     return redirect(url)
 
 
+@login_required
 @require_http_methods(["POST"])
 def add_handshape_image(request):
 
@@ -1968,6 +2027,7 @@ def gloss_annotations(this_gloss):
     return ", ".join(translations)
 
 
+@login_required
 def find_and_save_variants(request):
 
     selected_datasets = get_selected_datasets(request)
@@ -2061,6 +2121,7 @@ def find_and_save_variants(request):
                    })
 
 
+@login_required
 def get_unused_videos(request):
 
     selected_datasets = get_selected_datasets(request)
@@ -2096,61 +2157,65 @@ def get_unused_videos(request):
 
 
 @csrf_exempt
-@put_api_user_in_request
+@put_api_user_in_request_read_only
 def package(request, language_code='en'):
 
     activate(language_code)
 
     if 'dataset_name' not in request.GET:
-        return HttpResponseBadRequest(gettext('No dataset name provided.'))
-    dataset_acronym = request.GET['dataset_name']
+        dataset_acronym = 'NGT'
+    else:
+        dataset_acronym = request.GET['dataset_name']
 
-    if not dataset_acronym:
-        return HttpResponseBadRequest(gettext('Dataset name empty.'))
     dataset = Dataset.objects.filter(acronym=dataset_acronym).first()
     if not dataset:
         return HttpResponseBadRequest(gettext('Dataset not found.'))
-    if request.user.is_authenticated:
-        available_glosses = Gloss.objects.filter(lemma__dataset=dataset, archived=False)
-        inWebSet = False  # not necessary
-    else:
-        available_glosses = Gloss.objects.filter(lemma__dataset=dataset, inWeb=True, archived=False)
-        inWebSet = True
 
-    first_part_of_file_name = 'signbank_pa'
+    datasets_user_can_view = get_objects_for_user(request.user, ['view_dataset'],
+                                                  Dataset, accept_global_perms=True, any_perm=True)
 
-    timestamp_part_of_file_name = str(int(time.time()))
-
-    if 'since_timestamp' in request.GET:
-        first_part_of_file_name += 'tch'
-        since_timestamp = int(request.GET['since_timestamp'])
-        timestamp_part_of_file_name = request.GET['since_timestamp']+'-'+timestamp_part_of_file_name
-    else:
-        first_part_of_file_name += 'ckage'
-        since_timestamp = 0
+    if dataset not in datasets_user_can_view:
+        return HttpResponseBadRequest(gettext('No permission to view dataset.'))
 
     if 'extended_fields' in request.GET and request.GET['extended_fields'] in [1, True, 'true', 'True']:
         extended_fields = True
     else:
         extended_fields = False
 
-    # these actually do nothing
-    video_folder_name = 'glossvideo'
-    image_folder_name = 'glossimage'
+    if 'since_timestamp' not in request.GET:
 
-    if 'small_videos' in request.GET and request.GET['small_videos'] not in [0, False, 'false']:
-        video_folder_name += '_small'
+        archive_file_name = write_package_file_for_dataset(language_code, dataset, extended_fields=extended_fields)
+        archive_file_path = SIGNBANK_PACKAGES_FOLDER + archive_file_name
+
+        response = HttpResponse(FileWrapper(open(archive_file_path, 'rb')), content_type='application/zip')
+        response['Content-Disposition'] = 'attachment; filename=' + archive_file_name
+        response.set_cookie("fileDownload", "true", max_age=20)
+        return response
+
+    timestamp_part_of_file_name = str(int(time.time()))
+    first_part_of_file_name = 'signbank_patch'
+    since_timestamp = int(request.GET['since_timestamp'])
+    timestamp_part_of_file_name = request.GET['since_timestamp']+'-'+timestamp_part_of_file_name
+
+    aware_datetime = DT.datetime.fromtimestamp(since_timestamp, tz=timezone.get_current_timezone())
+
+    if request.user.is_authenticated and request.user.has_perm('dictionary.search_gloss'):
+        available_glosses = Gloss.objects.filter(lemma__dataset=dataset, archived=False, lastUpdated__gt=aware_datetime)
+        inWebSet = False  # not necessary
+    else:
+        available_glosses = Gloss.objects.filter(lemma__dataset=dataset, inWeb=True, archived=False, lastUpdated__gt=aware_datetime)
+        inWebSet = True
 
     archive_file_name = '.'.join([first_part_of_file_name, timestamp_part_of_file_name, 'zip'])
     archive_file_path = SIGNBANK_PACKAGES_FOLDER + archive_file_name
 
     video_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]:
-                      reverse('dictionary:protected_media', args=[gv.small_video(use_name=True) or gv.videofile.name])
+                      f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.videofile.name}'
                   for gv in GlossVideo.objects.filter(gloss__in=available_glosses, glossvideonme=None, glossvideoperspective=None, version=0)
                   if gv.videofile and gv.videofile.name and os.path.exists(str(gv.videofile.path))
                   and os.path.getmtime(str(gv.videofile.path)) > since_timestamp}
     image_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]:
-                       reverse('dictionary:protected_media', args=[gv.poster_file()])
+                      f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.poster_file()}'
                   for gv in GlossVideo.objects.filter(gloss__in=available_glosses, glossvideonme=None, glossvideoperspective=None, version=0)
                   if gv.videofile and gv.videofile.name and os.path.exists(str(gv.videofile.path))
                   and os.path.getmtime(str(gv.videofile.path)) > since_timestamp}
@@ -2172,7 +2237,37 @@ def package(request, language_code='en'):
     return response
 
 
-@put_api_user_in_request
+def write_package_file_for_dataset(language_code, dataset, extended_fields=False):
+
+    available_glosses = Gloss.objects.filter(lemma__dataset=dataset, archived=False)
+    first_part_of_file_name = f'signbank_package_{dataset.acronym}_{language_code}'
+    if extended_fields:
+        first_part_of_file_name += '_extended'
+    today_timestamp = DT.datetime.today()
+    timestamp_part_of_file_name = today_timestamp.strftime("%Y-%m-%d")
+    archive_file_name = '.'.join([first_part_of_file_name, timestamp_part_of_file_name, 'zip'])
+    archive_file_path = SIGNBANK_PACKAGES_FOLDER + archive_file_name
+    if os.path.exists(archive_file_path):
+        return archive_file_name
+
+    video_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]: f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.videofile.name}'
+                  for gv in GlossVideo.objects.filter(gloss__in=available_glosses, glossvideonme=None, glossvideoperspective=None, version=0)
+                  if gv.videofile and gv.videofile.name and os.path.exists(str(gv.videofile.path))}
+    image_urls = {os.path.splitext(os.path.basename(gv.videofile.name))[0]: f'{URL}{PREFIX_URL}/dictionary/protected_media/{gv.poster_file()}'
+                  for gv in GlossVideo.objects.filter(gloss__in=available_glosses, glossvideonme=None, glossvideoperspective=None, version=0)
+                  if gv.videofile and gv.videofile.name and os.path.exists(str(gv.videofile.path))}
+
+    collected_data = {'video_urls': video_urls,
+                      'image_urls': image_urls,
+                      'glosses': get_gloss_data(0, language_code,
+                                                dataset, False, extended_fields)}
+
+    create_zip_with_json_files(collected_data, archive_file_path)
+
+    return archive_file_name
+
+
+@put_api_user_in_request_read_only
 def info(request):
     user_datasets = guardian.shortcuts.get_objects_for_user(request.user, 'view_dataset', Dataset)
     viewable_datasets = get_datasets_with_public_glosses()
@@ -2264,6 +2359,7 @@ def protected_media(request, filename, document_root=WRITABLE_FOLDER, show_index
         return serve(request, filename, document_root, show_indexes)
 
 
+@login_required
 def show_glosses_with_no_lemma(request):
 
     selected_datasets = get_selected_datasets(request)
@@ -2381,6 +2477,7 @@ def show_unassigned_glosses(request):
                       })
 
 
+@login_required
 def choice_lists(request):
 
     selected_datasets = get_selected_datasets(request)
@@ -2440,6 +2537,7 @@ def choice_lists(request):
     return HttpResponse(json.dumps(all_choice_lists), content_type='application/json')
 
 
+@login_required
 def gloss_revision_history(request,gloss_pk):
 
     gloss = get_object_or_404(Gloss, pk=gloss_pk, archived=False)
@@ -2475,6 +2573,7 @@ def gloss_revision_history(request,gloss_pk):
                    })
 
 
+@login_required
 def find_interesting_frequency_examples(request):
 
     INTERESTING_FREQUENCY_THRESHOLD = 25
@@ -2596,6 +2695,7 @@ def gloss_api_get_sign_name_and_media_info(request):
     return HttpResponse(json.dumps(response), content_type="application/json")
 
 
+@login_required
 def import_csv_create_sentences(request):
     user = request.user
     user_datasets = get_objects_for_user(user, 'change_dataset', Dataset)
@@ -2863,6 +2963,7 @@ def import_csv_create_sentences(request):
                           'SHOW_DATASET_INTERFACE_OPTIONS': SHOW_DATASET_INTERFACE_OPTIONS})
 
 
+@login_required
 def test_abstract_machine(request, datasetid):
     # used to test api method since PyCharm runserver does not support CORS
     dataset_id = int(datasetid)
@@ -2888,6 +2989,7 @@ def test_abstract_machine(request, datasetid):
                    })
 
 
+@login_required
 @csrf_exempt
 def test_am_update_gloss(request, datasetid, glossid):
     # used to test api method since PyCharm runserver does not support CORS

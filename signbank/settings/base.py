@@ -28,7 +28,10 @@ MEDIA_MOBILE_URL = MEDIA_URL
 # Don't put anything in this directory yourself; store your static files
 # in apps' "static/" subdirectories and in STATICFILES_DIRS.
 # Example: "/home/media/media.lawrence.com/static/"
-STATIC_ROOT = PREFIX_URL
+# server_specific.py may set STATIC_ROOT to a real disk path so
+# collectstatic actually works (PREFIX_URL is a URL fragment, not a path).
+if 'STATIC_ROOT' not in dir():
+    STATIC_ROOT = PREFIX_URL
 
 # URL prefix for static files.
 # Example: "http://media.lawrence.com/static/"
@@ -60,7 +63,6 @@ MIDDLEWARE = (
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'signbank.pages.middleware.PageFallbackMiddleware',
-    'reversion.middleware.RevisionMiddleware',
     'django.middleware.common.CommonMiddleware'
 )
 
@@ -120,20 +122,18 @@ INSTALLED_APPS = (
     'django.contrib.admin',
     'django.contrib.admindocs',
     'django.contrib.staticfiles',
+    'django.contrib.flatpages',
     'corsheaders',
-    'reversion',
     'tagging',
     'guardian',
     'bootstrap3',
     'django_summernote',
-    # 'django_select2',
-    # 'easy_select2',
     'signbank.dictionary',
     'signbank.feedback',
-    #'signbank.registration',
     'signbank.pages',
-    'signbank.attachments',
-    'signbank.video'
+    'signbank.communication',
+    'signbank.video',
+    'mysql_migrations'
     # 'debug_toolbar',
     # 'video_encoding'
 )
@@ -201,9 +201,6 @@ PAGES_VIDEO_LOCATION = 'pages'
 # videos are stored here prior to copying over to the main
 # storage location
 VIDEO_UPLOAD_LOCATION = "upload"
-
-# path to store uploaded attachments relative to MEDIA_ROOT
-ATTACHMENT_LOCATION = 'attachments'
 
 # which fields from the Gloss model should be included in the quick update form on the sign view
 QUICK_UPDATE_GLOSS_FIELDS = ['signlanguage', 'dialect']
