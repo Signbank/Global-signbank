@@ -26,7 +26,7 @@ def remove_obsolete_fieldchoices(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('dictionary', '0100_alter_annotationidglosstranslation_text_and_more'),
+        ('dictionary', '0002_import_sqlite'),
     ]
 
     operations = [
