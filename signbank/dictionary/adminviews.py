@@ -1254,6 +1254,11 @@ class GlossDetailView(DetailView):
         # make sure synonym objects are also related to this gloss (applies to legacy data)
         lazily_created_transitive_relations = ensure_synonym_transitivity(self.object)
 
+        if 'dark_mode' not in self.request.session.keys():
+            self.request.session['dark_mode'] = "False"
+            self.request.session.modified = True
+        self.dark_mode = self.request.session['dark_mode'] in ["True"]
+
         context = self.get_context_data(object=self.object)
         return self.render_to_response(context)
 
@@ -1285,12 +1290,7 @@ class GlossDetailView(DetailView):
 
         context['search_type'] = self.request.session['search_type']
 
-        if 'dark_mode' in self.request.session.keys():
-            dark_mode_session = self.request.session['dark_mode']
-            dark_mode = dark_mode_session in ["True"]
-        else:
-            dark_mode = False
-        context['dark_mode'] = str(dark_mode)
+        context['dark_mode'] = str(self.dark_mode)
 
         selected_datasets = get_selected_datasets(self.request)
         dataset_languages = get_dataset_languages(selected_datasets)
@@ -4927,11 +4927,11 @@ class FieldChoiceView(ListView):
         selected_datasets = get_selected_datasets(self.request)
         user_object = self.request.user
 
-        if 'dark_mode' in self.request.session.keys():
-            dark_mode = self.request.session['dark_mode']
-        else:
-            dark_mode = False
-        context['dark_mode'] = str(dark_mode)
+        if 'dark_mode' not in self.request.session.keys():
+            self.request.session['dark_mode'] = "False"
+            self.request.session.modified = True
+        self.dark_mode = self.request.session['dark_mode'] in ["True"]
+        context['dark_mode'] = str(self.dark_mode)
 
         context['SHOW_DATASET_INTERFACE_OPTIONS'] = SHOW_DATASET_INTERFACE_OPTIONS
         context['USE_REGULAR_EXPRESSIONS'] = USE_REGULAR_EXPRESSIONS
@@ -5321,6 +5321,7 @@ class MorphemeDetailView(DetailView):
     context_object_name = 'morpheme'
     last_used_dataset = None
     search_type = 'morpheme'
+    dark_mode = False
 
     # Overriding the get method get permissions right
 
@@ -5356,6 +5357,11 @@ class MorphemeDetailView(DetailView):
             translated_message = _('The morpheme you are trying to view is not in a dataset you can view.')
             return show_warning(request, translated_message, selected_datasets)
 
+        if 'dark_mode' not in self.request.session.keys():
+            self.request.session['dark_mode'] = "False"
+            self.request.session.modified = True
+        self.dark_mode = self.request.session['dark_mode'] in ["True"]
+
         context = self.get_context_data(object=self.object)
         return self.render_to_response(context)
 
@@ -5383,13 +5389,8 @@ class MorphemeDetailView(DetailView):
 
         # Call the base implementation first to get a context
         context = super(MorphemeDetailView, self).get_context_data(**kwargs)
-        
-        if 'dark_mode' in self.request.session.keys():
-            dark_mode_session = self.request.session['dark_mode']
-            dark_mode = dark_mode_session in ["True"]
-        else:
-            dark_mode = False
-        context['dark_mode'] = str(dark_mode)
+
+        context['dark_mode'] = str(self.dark_mode)
 
         context['tagform'] = TagUpdateForm()
         context['videoform'] = VideoUploadForObjectForm(languages=languages)
