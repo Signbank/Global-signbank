@@ -401,6 +401,9 @@ def update_gloss_phonology(request, glossid):
     """Update the phonology of a gloss"""
 
     gloss = get_object_or_404(Gloss, id=glossid)
+    if not okay_to_update_gloss(request, gloss, accept_global_perms=False):
+        return HttpResponseForbidden('Gloss Update Not Allowed')
+
     gloss_variations = PhonologicalVariation.objects.filter(gloss=gloss).order_by('variation')
     variations_by_id = {str(variation.pk): variation for variation in gloss_variations }
     variations_by_order = {variation.variation: variation for variation in gloss_variations }
@@ -997,6 +1000,9 @@ def edit_gloss_save(request, glossid):
     """Update the non-phonology fields of a gloss"""
 
     gloss = get_object_or_404(Gloss, id=glossid)
+    if not okay_to_update_gloss(request, gloss, accept_global_perms=False):
+        return HttpResponseForbidden('Gloss Update Not Allowed')
+
     value_dict = get_gloss_non_empty_value_dict(request)
     for field, value in value_dict.items():
         if field in ['semField', 'semField[]']:
@@ -1360,8 +1366,7 @@ def update_gloss(request, glossid):
 
     gloss = get_object_or_404(Gloss, id=glossid, archived=False)
 
-    user_change_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset, accept_global_perms=False)
-    if not gloss.lemma or gloss.lemma.dataset not in user_change_datasets:
+    if not okay_to_update_gloss(request, gloss, accept_global_perms=False):
         return HttpResponseForbidden('Gloss Update Not Allowed')
 
     field = request.POST.get('id', '')
@@ -4123,14 +4128,13 @@ def assign_lemma_dataset_to_gloss(request, glossid):
                                     'datasetname': str(success_message)}), {'content-type': 'application/json'})
 
 
-def okay_to_update_gloss(request, gloss):
+def okay_to_update_gloss(request, gloss, *, accept_global_perms=True):
     if not gloss or not gloss.lemma:
         return False
 
-    if gloss.lemma.dataset not in get_objects_for_user(request.user, ['change_dataset'], Dataset, any_perm=True):
-        return False
-
-    return True
+    changeable_datasets = get_objects_for_user(request.user, 'change_dataset', Dataset,
+                                              accept_global_perms=accept_global_perms)
+    return changeable_datasets.filter(pk=gloss.lemma.dataset_id).exists()
 
 
 @permission_required('dictionary.change_gloss')
