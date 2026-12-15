@@ -2630,7 +2630,7 @@
             <tr>
                 <td></td>
                 <td>
-                    {% if gloss.has_video %}
+                    {% if gloss.get_video_url %}
                         <div id="player_variation_{{gloss.id}}" style="display:table-cell;" >
                             <video id='videoplayer_variation_{{gloss.id}}' src="{{protected_media_url}}{{gloss.get_video_url}}" onmouseover="this.play()"
                                    playsinline autoplay muted ></video>
@@ -2639,7 +2639,7 @@
                 </td>
                  {% for gloss_variation in gloss_variations %}
                         <td class="td td-light">
-                            {% if gloss_variation.has_video %}
+                            {% if gloss_variation.get_video_url %}
                                     <div id="player_variation_{{gloss_variation.id}}"  >
                                         <video id='videoplayer_variation_{{gloss_variation.id}}' src="{{protected_media_url}}{{gloss_variation.get_video_url}}" onmouseover="this.play()"
                                                playsinline autoplay muted ></video>

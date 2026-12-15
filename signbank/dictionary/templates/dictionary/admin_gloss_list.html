@@ -33,7 +33,6 @@
 .actionButton {
     padding: 4px 8px;
     border: 1px solid Grey;
-    border-color: Grey;
     border-radius: 8px;
     text-align: center;
     color: Black;
@@ -45,7 +44,7 @@
 }
 .actionButton:active:focus {
     text-decoration: none;
-    background-color: none;
+    background-color: transparent;
     outline: none;
 }
 .sort_button {
@@ -113,8 +112,10 @@ $(document).ready(function() {
         $('option',target_pulldown).each(function(){
             var this_code = $(this).attr('value');
             var this_color = pulldown_lookup[this_code];
-            if (this_color===undefined || this_color=='ffffff') {
-               $(this).attr('style','color:inherit;background-color:inherit;');
+            if (this_color===undefined || this_color==='ffffff' || this_color==='#ffffff') {
+                $(this).attr('style', 'color:inherit;background-color:inherit;');
+            } else if (this_color.startsWith('#')) {
+                $(this).attr('style','color:black;background-color:'+this_color);
             } else {
                 $(this).attr('style','color:black;background-color:#'+this_color);
             }
@@ -151,15 +152,17 @@ $(document).ready(function() {
             var pulldown_colors_str = new String(pulldown_colors);
             var pulldown_lookup = JSON.parse(pulldown_colors_str);
             var this_color = pulldown_lookup[this_code];
-            if (this_color===undefined || this_color=='ffffff') {
-               var $color_text_node = $("<span style='display:block;padding:0;line-height:30px;color:inherit;background-color:inherit'>"+color_text+"</span>");
+            if (this_color===undefined || this_color==='ffffff' || this_color==='#ffffff') {
+                var $color_text_node = $("<span style='display:block;padding:0;line-height:30px;color:inherit;background-color:inherit'>" + color_text + "</span>");
+            } else if (this_color.startsWith('#')) {
+                var $color_text_node = $("<span style='display:block;padding:0;line-height:30px;color:black;background-color:"+this_color+"'>"+color_text+"</span>");
             } else {
                 var $color_text_node = $("<span style='display:block;padding:0;line-height:30px;color:black;background-color:#"+this_color+"'>"+color_text+"</span>");
             }
             return $color_text_node
         } else {
             return color_text;
-        };
+        }
      }
 
      $('.js-example-basic-multiple').each(function() {

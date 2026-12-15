@@ -1,15 +1,13 @@
 
-select option {
-    background-color: white;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+select {
+    background-color: var(--ultron);
+    appearance: none;
 }
 
 .bootstrap-select.btn-group .dropdown-menu li a:hover {
     color: blue !important;
-    background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    background-color: var(--ultron) !important;
+    appearance: none;
 }
 
 .dropdown-item:active{
@@ -19,9 +17,8 @@ select option {
 
 .bootstrap-select {
     color: black !important;
-    background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    background-color: var(--ultron) !important;
+    appearance: none;
 }
 .edit-mode {
     font-size: 10px;
@@ -55,7 +52,7 @@ button a {
     color: inherit;
 }
 option:not(:checked) {
-    background-color: white !important;
+    background-color: var(--ultron) !important;
     color: #000;
 }
 /* This makes the popup Run Query button for the default parameters ressemble the style of the QP case.
@@ -138,8 +135,6 @@ input .tt-hint {
 .editform-morphology input:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -154,8 +149,6 @@ input .tt-hint {
 .editform-general input,textarea:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -173,8 +166,6 @@ input .tt-hint {
 .editform-semantics input:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
     outline: none;
@@ -209,8 +200,6 @@ input .tt-hint {
 .editform-phonology input:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
     outline: none;
@@ -218,8 +207,6 @@ input .tt-hint {
 .editform-phonology textarea:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
     outline: none;
@@ -236,8 +223,6 @@ input .tt-hint {
 .editform-nme input:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -254,8 +239,6 @@ input .tt-hint {
     overflow: auto;
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -268,13 +251,10 @@ input .tt-hint {
     opacity: 1;
 }
 .editform-notes input:disabled, textarea:disabled {
-    resize: none;
     resize: vertical;
     overflow: auto;
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -290,8 +270,6 @@ input .tt-hint {
     resize: vertical;
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -308,8 +286,6 @@ input .tt-hint {
     overflow: auto;
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }
@@ -320,8 +296,6 @@ input .tt-hint {
 .editselect select:disabled {
     color: inherit !important;
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     border: none;
     opacity: 1;
 }

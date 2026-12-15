@@ -1,5 +1,5 @@
 .inline-group .tabular tr.has_original td {
-    padding-top: 0px;
+    padding-top: 0;
 }
 
 .original {
@@ -11,8 +11,6 @@
 }
 
 input[type="checkbox"] {
-    outline-style: solid;
-    outline-color: black;
-    outline-width: 1px;
+    outline: solid 1px black;
 }
 

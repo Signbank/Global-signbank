@@ -1,10 +1,19 @@
 {% extends "baselayout.html" %}
 {% load i18n %}
+{% load stylesheet %}
+{% load bootstrap3 %}
+
 
 {% block content %}
 
-    {{warning}}
+<div id="definitionblock" style="background-color:inherit; color:inherit;">
 
-    <p><a onClick="history.go(-1);return true;">{% trans "Click here to go back." %}</a></p>
+    <div class="panel panel-default panel-light">
 
+        {{warning}}
+
+        <p><a onClick="history.go(-1);return true;">{% trans "Click here to go back." %}</a></p>
+    </div>
+
+</div>
 {% endblock %}

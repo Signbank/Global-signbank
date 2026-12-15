@@ -1,7 +1,7 @@
 
 .preview {
     background-color: white !important;
-    height: 40;
+    height: 40px;
     width: auto;
     position: relative;
     padding: 0 0 0 0 !important;
@@ -9,19 +9,17 @@
 
 select option {
     background-color: white;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
+    color: black;
 }
 
 .bootstrap-select.btn-group .dropdown-menu li a:hover {
     color: blue !important;
     background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
 }
 
 .dropdown-menu {
-    display: visible !important;
     z-index: 5;
 }
 
@@ -33,13 +31,11 @@ select option {
 .bootstrap-select {
     color: black !important;
     background-color: white !important;
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
 }
 
 .btn-group {
-    -webkit-appearance: none;
-    -moz-appearance: none;
+    appearance: none;
     border-bottom: none; /* Prevent double borders */
 }
 /*
@@ -55,16 +51,13 @@ select option {
     border: 1px var(--button-default);
     color: white;
     text-align: center;
-    padding-top: 8px;
-    padding-left: 12px;
-    padding-bottom: 6px;
-    padding-right: 12px;
+    padding: 8px 12px 6px 12px;
     border-radius: 6px;
     background-color: var(--button-default);
 }
 .runQuery:hover {
     text-decoration: none;
-    background-color: none;
+    background-color: transparent;
 }
 .queryButton {
     background-color: inherit;
@@ -72,20 +65,18 @@ select option {
 }
 .queryButton > a {
     margin-top: 8px;
-    margin-bottom: 0px;
+    margin-bottom: 0;
 }
 .queryButton:hover {
-    background-color: none;
+    background-color: transparent;
 }
 .querySaveInfo {
     border: 1px solid;
     padding: 6px 12px;
-    margin-bottom: 0px;
+    margin-bottom: 0;
     margin-top: 4px;
     white-space: normal;
     border-radius: 6px;
-    border-bottom-left-radius: 6px !important;
-    border-top-left-radius: 6px !important;
     color: white;
     background-color: rgb(66, 139, 202);
     line-height: 18px;
