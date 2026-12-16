@@ -1,8 +1,8 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 
 {% load has_group %}
 
@@ -55,12 +55,12 @@ textarea:focus {
 <div style="background-color:--var(ultron);color:var(--beam);">
 <h3>{% trans "Dataset Details" %}</h3>
 
-    <div class='pull-right'>
+    <div class='float-end'>
         {% get_obj_perms request.user for dataset as "dataset_perms" %}
         {% if "change_dataset" in dataset_perms %}
         {% if request.user|has_group:"Dataset_Manager" %}
          <span id='edit_message' style="padding-right: 1.8em;"></span>
-         <button id='enable_edit' class='btn btn-default navbar-btn'>{% trans "Edit" %}</button>
+         <button id='enable_edit' class='btn btn-secondary navbar-btn'>{% trans "Edit" %}</button>
          {% endif %}
          {% endif %}
     </div>

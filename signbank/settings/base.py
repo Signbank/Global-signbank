@@ -127,6 +127,7 @@ INSTALLED_APPS = (
     'tagging',
     'guardian',
     'bootstrap3',
+    'django_bootstrap5',
     'django_summernote',
     'signbank.dictionary',
     'signbank.feedback',
