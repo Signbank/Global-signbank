@@ -2801,6 +2801,9 @@ def delete_annotated_sentence(request, glossid):
 def add_othermedia(request):
 
     morpheme_or_gloss = Gloss.objects.get(id=request.POST['gloss'], archived=False)
+    
+    if not okay_to_update_gloss(request, morpheme_or_gloss):
+        return HttpResponseForbidden('Adding other media for this gloss is not allowed')
 
     if morpheme_or_gloss.is_morpheme():
         gloss_or_morpheme = morpheme_or_gloss.morpheme

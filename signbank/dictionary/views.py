@@ -2350,9 +2350,9 @@ def protected_media(request, filename, document_root=WRITABLE_FOLDER, show_index
         else:
             response = HttpResponse()
 
-        response['Content-Disposition'] = 'inline;filename='+filename+';filename*=UTF-8'
+        response['Content-Disposition'] = 'attachment;filename='+filename+';filename*=UTF-8'
         response['X-Sendfile'] = path
-
+        
         return response
 
     else:
