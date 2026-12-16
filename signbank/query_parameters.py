@@ -989,6 +989,8 @@ def set_up_fieldchoice_translations(form, fields_with_choices):
             field_choices = SemanticField.objects.all().order_by('name')
         elif fieldname.startswith('derivHist'):
             field_choices = DerivationHistory.objects.all().order_by('name')
+        elif field_category == 'Handshape':
+            field_choices = Handshape.objects.all().order_by('name')
         else:
             field_choices = FieldChoice.objects.filter(field__iexact=field_category).order_by('name')
         translated_choices = choicelist_queryset_to_translated_dict(field_choices, ordered=False,
