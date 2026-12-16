@@ -1,11 +1,11 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
 
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Relations for {{ gloss }}{% endblocktrans %}
 {% endblock %}
 
@@ -91,27 +91,27 @@
 	<table class='table table-condensed table-condensed-light'>
 		<thead>
 		  <tr>
-			  <th style="width:9em; color:darkred">{% trans "Source Sign" %}</th>
+			  <th class="th th-light" style="width:9em; color:darkred">{% trans "Source Sign" %}</th>
 
 			  {% for lang, annotation_idgloss_translation in annotation_idgloss.items %}
-					<th style='width:12em'>
+					<th class="th th-light" style='width:12em'>
 						{% trans "Annotation ID Gloss" %} ({{ lang }})
 					</th>
 			  {% endfor %}
 
 			  {% for lang in dataset_languages %}
-				   <th style='width:12em'>{% trans "Senses" %} ({{ lang }})</th>
+				   <th class="th th-light" style='width:12em'>{% trans "Senses" %} ({{ lang }})</th>
 			  {% endfor %}
-			   <th style="width:8em">{% trans "Handedness" %}</th>
-			   <th style="width:6em">{% trans "Strong Hand" %}</th>
-			   <th style="width:6em">{% trans "Weak Hand" %}</th>
-			   <th style="width:8em">{% trans "Location" %}</th>
-			   <th style='width:12em'>{% trans "Tags" %}</th>
+			   <th class="th th-light" style="width:8em">{% trans "Handedness" %}</th>
+			   <th class="th th-light" style="width:6em">{% trans "Strong Hand" %}</th>
+			   <th class="th th-light" style="width:6em">{% trans "Weak Hand" %}</th>
+			   <th class="th th-light" style="width:8em">{% trans "Location" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Tags" %}</th>
 		  </tr>
 		</thead>
 		<tbody>
 		  <tr>
-			  <td>{%if gloss.get_image_path %}
+			  <td class="td td-light">{%if gloss.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{gloss.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{gloss.get_image_url}}">
@@ -121,13 +121,13 @@
 				</td>
 
 			  {% for lang, annotation_idgloss_translation in annotation_idgloss.items %}
-					<td id='annotation_idgloss_{{ lang.language_code_2char }}'>
+					<td class="td td-light" id='annotation_idgloss_{{ lang.language_code_2char }}'>
 						<a href='{% url "dictionary:admin_gloss_view" pk=gloss.id %}'>{{ annotation_idgloss_translation }}</a></td>
 			  {% endfor %}
 
 			  {% for lang in dataset_languages %}
 			  {% with sensetranslations_per_language_dict|get_item:lang as sensetranslations %}
-			  <td class="src_keywords_{{lang.language_code_2char}}">
+			  <td class="td td-light" class="src_keywords_{{lang.language_code_2char}}">
                 <div>
 				{% with sensetranslations|to_all_keys as sensetranslations %}
 					{% for key, value in sensetranslations.items %}
@@ -142,21 +142,22 @@
 			  {% endwith %}
 			  {% endfor %}
 
-				<td id='src_handedness'>{{ gloss.display_handedness }}</td>
-				<td id='src_domhndsh'>{{ gloss.display_domhndsh }}</td>
-				<td id='src_subhndsh'>{{ gloss.display_subhndsh }}</td>
-				<td id='src_locprim'>{{ gloss.display_locprim }}</td>
+				<td class="td td-light" id='src_handedness'>{{ gloss.display_handedness }}</td>
+				<td class="td td-light" id='src_domhndsh'>{{ gloss.display_domhndsh }}</td>
+				<td class="td td-light" id='src_subhndsh'>{{ gloss.display_subhndsh }}</td>
+				<td class="td td-light" id='src_locprim'>{{ gloss.display_locprim }}</td>
 
 			  {% load underscore_to_space %}
-			  <td>{% for tag in gloss.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
+			  <td class="td td-light">{% for tag in gloss.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
 		  </tr>
 		</tbody>
 
 			{% if lemma_group %}
 			<thead></thead>
 			<tbody>
-				<tr style="outline: thin solid; color: #ddd;"><th style="width:auto; color:darkred">{% trans "Lemma Group" %}</th>
-					<td id='lemma_group'>
+				<tr style="outline: thin solid; color: #ddd;">
+					<th class="th th-light" style="width:auto; color:darkred">{% trans "Lemma Group" %}</th>
+					<td class="td td-light" id='lemma_group'>
 						{% if lemma_group %}
 							<a href='{{ lemma_group_url }}'>{% value gloss.idgloss %}</a>
 						{% else %}
@@ -165,8 +166,8 @@
 					</td>
 				</tr>
 				<tr style="outline: thin solid; color: #ddd;">
-					<th style="width:auto; color:darkred">{% trans "Glosses" %}</th>
-					<td id='lemma_group_glosses' style="color:black;" colspan="8">
+					<th class="th th-light" style="width:auto; color:darkred">{% trans "Glosses" %}</th>
+					<td class="td td-light" id='lemma_group_glosses' style="color:black;" colspan="8">
 						{% for gl, gl_display in glosses_in_lemma_group %}
 						<a href='{% url "dictionary:admin_gloss_view" pk=gl.id %}'>{{ gl_display }}</a>{% if not forloop.last %}, {% endif %}
 						{% endfor %}
@@ -182,16 +183,16 @@
 		{% if relations %}
 			<thead>
 			<tr>
-			   <th style="width:auto; color:darkred">{{role.name}}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{{role.name}}</th>
 
-			   <th style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
 
-			   <th style='width:12em'>{% trans "Senses" %} ({{gloss.lemma.dataset.default_language.name}})</th>
-			   <th>{% trans "Handedness" %}</th>
-			   <th>{% trans "Strong Hand" %}</th>
-			   <th>{% trans "Weak Hand" %}</th>
-			   <th>{% trans "Location" %}</th>
-			   <th style='width:12em'>{% trans "Tags" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Senses" %} ({{gloss.lemma.dataset.default_language.name}})</th>
+			   <th class="th th-light">{% trans "Handedness" %}</th>
+			   <th class="th th-light">{% trans "Strong Hand" %}</th>
+			   <th class="th th-light">{% trans "Weak Hand" %}</th>
+			   <th class="th th-light">{% trans "Location" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Tags" %}</th>
 		  </tr>
 		</thead>
 		<tbody>
@@ -200,7 +201,7 @@
 		{% with target_lookup.senses as sensetranslations_per_language %}
 		{% with target_lookup.display as target_display %}
 		  <tr>
-			  <td>{% if relation.target.get_image_path %}
+			  <td class="td td-light">{% if relation.target.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{relation.target.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{relation.target.get_image_url}}">
@@ -208,10 +209,10 @@
 				  </div>
 				  {% endif %}
 			  </td>
-			  <td id='rel_{{role.machine_value}}_idgloss'><a href='{% url "dictionary:admin_gloss_view" pk=relation.target.pk %}'>{{target_display}}</a></td>
+			  <td class="td td-light" id='rel_{{role.machine_value}}_idgloss'><a href='{% url "dictionary:admin_gloss_view" pk=relation.target.pk %}'>{{target_display}}</a></td>
 			  {% with relation.target.dataset.default_language as target_default_language %}
 			  {% with sensetranslations_per_language|get_item:target_default_language as sensetranslations %}
-			  <td id='rel_{{role.machine_value}}_keywords'>
+			  <td class="td td-light" id='rel_{{role.machine_value}}_keywords'>
 				  {% for sense in sensetranslations %}
 				  {{ sense|safe }}
 				  {% if not forloop.last %}<br>{% endif %}
@@ -219,10 +220,10 @@
 			  </td>
 			  {% endwith %}
 			  {% endwith %}
-					<td id='rel_{{role.machine_value}}_handedness'>{{ relation.target.display_handedness }}</td>
-					<td id='rel_{{role.machine_value}}_domhndsh'>{{ relation.target.display_domhndsh }}</td>
-					<td id='rel_{{role.machine_value}}_subhndsh'>{{ relation.target.display_subhndsh }}</td>
-					<td id='rel_{{role.machine_value}}_locprim'>{{ relation.target.display_locprim }}</td>
+					<td class="td td-light" id='rel_{{role.machine_value}}_handedness'>{{ relation.target.display_handedness }}</td>
+					<td class="td td-light" id='rel_{{role.machine_value}}_domhndsh'>{{ relation.target.display_domhndsh }}</td>
+					<td class="td td-light" id='rel_{{role.machine_value}}_subhndsh'>{{ relation.target.display_subhndsh }}</td>
+					<td class="td td-light" id='rel_{{role.machine_value}}_locprim'>{{ relation.target.display_locprim }}</td>
 			  {% load underscore_to_space %}
 			  <td>{% for tag in relation.target.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
 		  </tr>
@@ -238,24 +239,24 @@
 		<thead>
 		   {% if variants %}
 		   <tr>
-			   <th style="width:auto; color:darkred">{% trans "Pattern Variants" %}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{% trans "Pattern Variants" %}</th>
 
-			   <th style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
-			   <th style='width:12em'>{% trans "Dataset" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Dataset" %}</th>
 
-			   <th style='width:12em'>{% trans "Senses" %} ({{gloss.lemma.dataset.default_language.name}})</th>
-			   <th>{% trans "Handedness" %}</th>
-			   <th>{% trans "Strong Hand" %}</th>
-			   <th>{% trans "Weak Hand" %}</th>
-			   <th>{% trans "Location" %}</th>
-			   <th style='width:12em'>{% trans "Tags" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Senses" %} ({{gloss.lemma.dataset.default_language.name}})</th>
+			   <th class="th th-light">{% trans "Handedness" %}</th>
+			   <th class="th th-light">{% trans "Strong Hand" %}</th>
+			   <th class="th th-light">{% trans "Weak Hand" %}</th>
+			   <th class="th th-light">{% trans "Location" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Tags" %}</th>
 		  </tr>
 		 {% endif %}
 		   </thead>
 		<tbody>
 		 {% for gl, sensetranslations_per_language, gl_display in variants %}
 		  <tr>
-			  <td>{%if gl.get_image_path %}
+			  <td class="td td-light">{%if gl.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{gl.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{gl.get_image_url}}">
@@ -263,11 +264,11 @@
 				  </div>
 				  {% endif %}
 			  </td>
-			  <td id='var_idgloss'><a href='{% url "dictionary:admin_gloss_view" pk=gl.id %}'>{{gl_display}}</a></td>
-			  <td id='var_dataset'>{{gl.dataset}}</td>
+			  <td class="td td-light" id='var_idgloss'><a href='{% url "dictionary:admin_gloss_view" pk=gl.id %}'>{{gl_display}}</a></td>
+			  <td class="td td-light" id='var_dataset'>{{gl.dataset}}</td>
 			  {% with gl.lemma.dataset.default_language as target_default_language %}
 			  {% with sensetranslations_per_language|get_senses_for_language:target_default_language as sensetranslations %}
-			  <td id='var_keywords'>
+			  <td class="td td-light" id='var_keywords'>
 				  {% for sense in sensetranslations %}
 				  {{ sense|safe }}
 				  {% if not forloop.last %}<br>{% endif %}
@@ -275,12 +276,12 @@
 			  </td>
 			  {% endwith %}
 			  {% endwith %}
-					<td id='var_handedness'>{{ gl.display_handedness }}</td>
-					<td id='var_domhndsh'>{{ gl.display_domhndsh }}</td>
-					<td id='var_subhndsh'>{{ gl.display_subhndsh }}</td>
-					<td id='var_locprim'>{{ gl.display_locprim }}</td>
+					<td class="td td-light" id='var_handedness'>{{ gl.display_handedness }}</td>
+					<td class="td td-light" id='var_domhndsh'>{{ gl.display_domhndsh }}</td>
+					<td class="td td-light" id='var_subhndsh'>{{ gl.display_subhndsh }}</td>
+					<td class="td td-light" id='var_locprim'>{{ gl.display_locprim }}</td>
 			  {% load underscore_to_space %}
-			  <td>{% for tag in gl.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
+			  <td class="td td-light">{% for tag in gl.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
 		  </tr>
 		  {% endfor %}
 		</tbody>
@@ -288,8 +289,8 @@
 
             {% if minimalpairs %}
                <tr>
-				   <th style="width:auto; color:darkred" >{% trans "Minimal Pairs" %}</th>
-				   <td style='width:12em' colspan="8">
+				   <th class="th th-light" style="width:auto; color:darkred" >{% trans "Minimal Pairs" %}</th>
+				   <td class="td td-light" style='width:auto;' colspan="4">
 					   <table id="header_mp_rows"></table>
 				   </td>
 			   </tr>
@@ -298,16 +299,16 @@
 		{% if compounds %}
 		<thead>
 		   <tr>
-			   <th style="width:auto; color:darkred">{% trans "Compounds" %}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{% trans "Compounds" %}</th>
 
-			   <th colspan="2" style="width:600px;;">{% trans "Sequential Morphology" %}</th>
+			   <th class="th th-light" colspan="2" style="width:600px;;">{% trans "Sequential Morphology" %}</th>
 
 		   </tr>
 		</thead>
 		<tbody>
 		{% for c, component_list in compounds %}
 		<tr>
-			  <td>{%if c.get_image_path %}
+			  <td class="td td-light">{%if c.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{c.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{c.get_image_url}}">
@@ -315,7 +316,7 @@
 				  </div>
 				  {% endif %}
 			  </td>
-			  <td>
+			  <td class="td td-light">
 			  {% for component_id, component_display in component_list %}
                 <span class="relation_view_component"><a href='{% url "dictionary:admin_gloss_view" pk=component_id %}'>
                     {{component_display}}</a>{% if not forloop.last %} + {% endif %}
@@ -330,17 +331,17 @@
 		{% if appearsin %}
 		<thead>
 		   <tr>
-			   <th style="width:auto; color:darkred">{% trans "Appears in Compounds" %}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{% trans "Appears in Compounds" %}</th>
 
-			   <th style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
-			   <th colspan="2" style='width:12em'>{% trans "Sequential Morphology" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
+			   <th class="th th-light" colspan="2" style='width:12em'>{% trans "Sequential Morphology" %}</th>
 
 		   </tr>
 		</thead>
 		<tbody>
 		{% for c, c_display in appearsin %}
 		<tr>
-			  <td>{%if c.get_image_path %}
+			  <td class="td td-light">{%if c.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{c.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{c.get_image_url}}">
@@ -348,9 +349,9 @@
 				  </div>
 				  {% endif %}
 			  </td>
-			  <td id='appearin_idgloss'>
+			  <td class="td td-light" id='appearin_idgloss'>
 				  <a href='{% url "dictionary:admin_gloss_view" pk=c.pk %}'>{{c|get_default_annotation_idgloss_translation}}</a></td>
-			  <td colspan="2" id='appearsin_display'>{{c_display}}</td>
+			  <td class="td td-light" colspan="2" id='appearsin_display'>{{c_display}}</td>
 		</tr>
 		{% endfor %}
 		</tbody>
@@ -359,17 +360,17 @@
 		{% if blends %}
 		<thead>
 		   <tr>
-			   <th style="width:auto; color:darkred">{% trans "Blend" %}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{% trans "Blend" %}</th>
 
-			   <th style='width:auto'>{% trans "Component Glosses" %}</th>
-			   <th colspan="2" style='width:auto'>{% trans "Blend Morphology" %}</th>
+			   <th class="th th-light" style='width:auto'>{% trans "Component Glosses" %}</th>
+			   <th class="th th-light" colspan="2" style='width:auto'>{% trans "Blend Morphology" %}</th>
 
 		   </tr>
 		</thead>
 		<tbody>
 		{% for c, c_display in blends %}
 		<tr>
-			  <td>{%if c.get_image_path %}
+			  <td class="td td-light">{%if c.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{c.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{c.get_image_url}}">
@@ -377,9 +378,9 @@
 				  </div>
 				  {% endif %}
 			  </td>
-			  <td id='blend_idgloss'>
+			  <td class="td td-light" id='blend_idgloss'>
 				  <a href='{% url "dictionary:admin_gloss_view" pk=c.pk %}'>{{c|get_default_annotation_idgloss_translation}}</a></td>
-			  <td colspan="2" id='blend_display'>{{c_display}}</td>
+			  <td class="td td-light" colspan="2" id='blend_display'>{{c_display}}</td>
 		</tr>
 		{% endfor %}
 
@@ -389,17 +390,17 @@
 		{% if appearsinblend %}
 		<thead>
 		   <tr>
-			   <th style="width:auto; color:darkred">{% trans "Part of Blend" %}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{% trans "Part of Blend" %}</th>
 
-			   <th style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
-			   <th colspan="2" style='width:12em'>{% trans "Blend Morphology" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Annotation ID Gloss" %}</th>
+			   <th class="th th-light" colspan="2" style='width:12em'>{% trans "Blend Morphology" %}</th>
 
 		   </tr>
 		</thead>
 		<tbody>
 		{% for c, c_display in appearsinblend %}
 		<tr>
-			  <td>{%if c.get_image_path %}
+			  <td class="td td-light">{%if c.get_image_path %}
 				  <div class="thumbnail_container">
 				  <a href="{{PREFIX_URL}}/dictionary/gloss/{{c.pk}}/">
 					  <img class="thumbnail" src="{{protected_media_url}}{{c.get_image_url}}">
@@ -407,9 +408,9 @@
 				  </div>
 				  {% endif %}
 			  </td>
-			  <td id='appearsinblend_idgloss'>
+			  <td class="td td-light" id='appearsinblend_idgloss'>
 				  <a href='{% url "dictionary:admin_gloss_view" pk=c.pk %}'>{{c|get_default_annotation_idgloss_translation}}</a></td>
-			  <td colspan="2" id='appearsinblend_display'>{{c_display}}</td>
+			  <td class="td td-light" colspan="2" id='appearsinblend_display'>{{c_display}}</td>
 		</tr>
 		{% endfor %}
 
@@ -419,11 +420,11 @@
 		{% if simultaneous_morphology %}
 		<thead>
 		   <tr>
-			   <th style="width:auto; color:darkred">{% trans "Simultaneous Morphology" %}</th>
+			   <th class="th th-light" style="width:auto; color:darkred">{% trans "Simultaneous Morphology" %}</th>
 
-			   <th style='width:auto'>{% trans "Morpheme Gloss" %}</th>
-			   <th style='width:auto'>{% trans "Morpheme Type" %}</th>
-			   <th colspan="2" style='width:auto'>{% trans "Meaning in This Sign" %}</th>
+			   <th class="th th-light" style='width:auto'>{% trans "Morpheme Gloss" %}</th>
+			   <th class="th th-light" style='width:auto'>{% trans "Morpheme Type" %}</th>
+			   <th class="th th-light" colspan="2" style='width:auto'>{% trans "Meaning in This Sign" %}</th>
 
 		   </tr>
 		</thead>
@@ -431,10 +432,10 @@
 		{% for sim_morph, sim_morph_display in simultaneous_morphology %}
 		{% with sim_morph.morpheme.get_mrpType_display as mrpType_display %}
 		<tr>
-			<td></td>
-			<td><a href='{% url "dictionary:admin_morpheme_view" pk=sim_morph.morpheme.pk %}'>{{sim_morph_display}}</a></td>
-			<td>{{mrpType_display}}</td>
-			<td>{{sim_morph.role}}</td>
+			<td class="td td-light"></td>
+			<td class="td td-light"><a href='{% url "dictionary:admin_morpheme_view" pk=sim_morph.morpheme.pk %}'>{{sim_morph_display}}</a></td>
+			<td class="td td-light">{{mrpType_display}}</td>
+			<td class="td td-light">{{sim_morph.role}}</td>
 		</tr>
 		{% endwith %}
 		{% endfor %}
@@ -444,23 +445,23 @@
 		{% if gloss.relationtoforeignsign_set.all %}
 		<thead>
 		   <tr>
-			   <th style="width:8em; color:darkred">{% trans "Relations to Foreign Signs" %}</th>
-			   <th style="width:12em;">{% trans "Loan" %}</th>
-			   <th style='width:12em'>{% trans "Related Language" %}</th>
-			   <th style='width:12em'>{% trans "Gloss in Related Language" %}</th>
-			   <th colspan="2" style='width:12em'>{% trans "Foreign Translation Equivalents" %}</th>
-			   <th colspan="2" style="width:12em;">{% trans "Link" %}</th>
+			   <th class="th th-light" style="width:8em; color:darkred">{% trans "Relations to Foreign Signs" %}</th>
+			   <th class="th th-light" style="width:12em;">{% trans "Loan" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Related Language" %}</th>
+			   <th class="th th-light" style='width:12em'>{% trans "Gloss in Related Language" %}</th>
+			   <th class="th th-light" colspan="2" style='width:12em'>{% trans "Foreign Translation Equivalents" %}</th>
+			   <th class="th th-light" colspan="2" style="width:12em;">{% trans "Link" %}</th>
 		   </tr>
 		</thead>
 		<tbody>
 			{% for rel in gloss.relationtoforeignsign_set.all %}
 			<tr id='foreign_{{rel.id}}'>
-				<td></td>
-				<td id='relationforeign-loan_{{rel.id}}'>{% if rel.loan %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</td>
-				<td id='relationforeign-other-lang_{{rel.id}}'>{{rel.other_lang}}</td>
-				<td id='relationforeign-other-lang-gloss_{{rel.id}}'>{{rel.other_lang_gloss}}</td>
-				<td></td>
-				<td></td>
+				<td class="td td-light"></td>
+				<td class="td td-light" id='relationforeign-loan_{{rel.id}}'>{% if rel.loan %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</td>
+				<td class="td td-light" id='relationforeign-other-lang_{{rel.id}}'>{{rel.other_lang}}</td>
+				<td class="td td-light" id='relationforeign-other-lang-gloss_{{rel.id}}'>{{rel.other_lang_gloss}}</td>
+				<td class="td td-light"></td>
+				<td class="td td-light"></td>
 			</tr>
 		   {% endfor %}
 		</tbody>

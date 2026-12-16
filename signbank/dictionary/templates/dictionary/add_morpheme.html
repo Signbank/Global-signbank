@@ -1,11 +1,11 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load tagging_tags %}
 {% load wrong_sign %}
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Signbank: Add New Morpheme{% endblocktrans %}
 {% endblock %}
 
@@ -61,7 +61,7 @@
 
          <table class='table table-condensed-light' style='width: 1200px;'>
              <tr>
-                 <th style='width:300px;'><label for='dataset'>Dataset</label></th>
+                 <th class="th th-light" style='width:300px;'><label for='dataset'>Dataset</label></th>
                  <td class='td td-light'><select id="id_dataset" name="dataset" required="">
 
                          {% for s_dataset in selected_datasets %}
@@ -81,8 +81,8 @@
 
                 {% for dataset_lang in dataset_languages %}
                  <tr>
-                    <th id="{{ lemma_create_field_prefix }}_header_{{ dataset_lang.language_code_2char }}">{% trans "Lemma ID Gloss" %} ({{ dataset_lang.name }})</th>
-                    <td>
+                    <th class="th th-light" id="{{ lemma_create_field_prefix }}_header_{{ dataset_lang.language_code_2char }}">{% trans "Lemma ID Gloss" %} ({{ dataset_lang.name }})</th>
+                    <td class="td td-light">
                         <input id="{{ lemma_create_field_prefix }}{{ dataset_lang.language_code_2char }}"
                                name="{{ lemma_create_field_prefix }}{{ dataset_lang.language_code_2char }}"
                                maxlength="80" size="50" type="text">
@@ -92,10 +92,10 @@
 
              {% for dataset_lang in dataset_languages %}
              <tr>
-                 <th id="add_gloss_dataset_header_{{ dataset_lang.language_code_2char }}">
+                 <th class="th th-light" id="add_gloss_dataset_header_{{ dataset_lang.language_code_2char }}">
                      <label for="id_annotation_idgloss_{{ dataset_lang.language_code_2char }}">{% trans "Annotation ID Gloss" %} ({{ dataset_lang.name }})</label>
                  </th>
-                 <td id="add_gloss_dataset_value_{{ dataset_lang.language_code_2char }}">
+                 <td class="td td-light" id="add_gloss_dataset_value_{{ dataset_lang.language_code_2char }}">
                      <input id="morphemecreate_{{ dataset_lang.language_code_2char }}"
                             name="morphemecreate_{{ dataset_lang.language_code_2char }}" required=""
                             maxlength="80" size="50" type="text">

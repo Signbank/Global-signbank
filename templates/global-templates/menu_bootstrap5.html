@@ -40,10 +40,10 @@
     </div>
 </nav>
 {% get_current_language as WEBSITE_LANGUAGE %}
-<nav id='navbar-menus' class="collapse navbar-collapse navbar-expand-lg bg-body-tertiary" role="navigation" style="display:inline;box-sizing:content-box;padding:0;">
+<nav id='navbar-menus' class="collapse navbar-collapse navbar-expand-lg" role="navigation" style="display:inline;box-sizing:content-box;padding:0;background-color:var(--ultron);">
 
   <!-- Collect the nav links, forms, and other content for toggling -->
-  <nav class="nav navbar-expand-lg" id="menu-pull-downs" style="display:inline;padding-left:0px;box-sizing:content-box;">
+  <nav class="nav navbar-expand-lg flex-nowrap" id="menu-pull-downs" style="display:inline;padding-left:0px;box-sizing:content-box;">
 
     <nav class="nav navbar-expand-lg">
     <div class="container-fluid">
@@ -54,11 +54,10 @@
                 <span class="icon-bar"></span>
             </button>
         </div>
-    <div class="collapse navbar-collapse" id="signbank-menus">
-    <ul class="navbar-nav me-auto nav float-start navbar-nav-light" style="box-sizing:content-box;">
+    <div class="collapse navbar-collapse flex-row flex-nowrap" id="signbank-menus">
+    <ul class="navbar-nav me-auto nav float-start navbar-nav-light flex-nowrap" style="box-sizing:content-box;">
     {# add in the top level menu items from pages #}
     {% for item in menu %}
-
         {% if item.children %}
         <li class='nav-item dropdown dropdown-light'>
              <a href="{{PREFIX_URL}}{{item.url}}"  class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
@@ -82,6 +81,7 @@
     {% endfor %}
 
     </ul>
+    <div class="nav float-start flex-row">
     <form class="navbar-form navbar-form-light float-start" role="search" id="frmSearch" name="frmSearch" method="get" action="{{PREFIX_URL}}/signs/search/">
         {% csrf_token %}
             <div class="text-container text-container-light {% if USE_REGULAR_EXPRESSIONS %}hasTooltip{% endif %}">
@@ -108,16 +108,16 @@
     </form>
     </div>
     </div>
-    <div class="nav float-start navbar-nav me-auto navbar-nav-light" id="user-menu" style="height: 20px;box-sizing:content-box;">
+    <div class="nav float-start flex-row navbar-nav me-auto navbar-nav-light" id="user-menu" style="height: 20px;box-sizing:content-box;background:none;">
         {% if user.is_authenticated %}
         <div class='navbar-text navbar-text-light'>
             <a class="btn text-primary text-decoration-none" href="{% url 'registration:user_profile' %}">{% trans "Profile" %}</a>
         </div>
         {% endif %}
     </div>
-    <div class="nav float-start" style="height: 20px;box-sizing:content-box;">
+    <div class="nav float-start flex-row" style="height: 20px;box-sizing:content-box;background-color:transparent !important;">
         {% if user.is_authenticated %}
-            <div class='navbar-text navbar-text-light'>
+            <div class='navbar-text navbar-text-light' style="background-color:transparent !important;">
                 <form action="{% url 'logout' %}" method="post">
                     {% csrf_token %}
                     <button type="submit" name="your_name" value="your_value" class="btn btn-link text-decoration-none" style="margin: 0px; border: 0px; background:transparent;">
@@ -126,17 +126,19 @@
                 </form>
             </div>
         {% else %}
-            <div class='navbar-text navbar-text-light'><a href="{{PREFIX_URL}}/accounts/login/">{% trans "Login" %}</a></div>
+            <div class='navbar-text navbar-text-light' style="background-color:transparent !important;"><a href="{{PREFIX_URL}}/accounts/login/">{% trans "Login" %}</a></div>
         {% endif %}
-          <div id="toggle_dark_mode" class="navbar-text navbar-text-light">
+          <div id="toggle_dark_mode" class="navbar-text navbar-text-light" style="background-color:transparent !important;">
               <button class='invisible_button' onclick="set_dark_mode()" style="width:10px;">
-                  <span class="glyphicon glyphicon-adjust" style="font-size:16px;color:DodgerBlue;"></span>
+                  <span class="bi bi-circle-half fs-5 theme-icon" aria-hidden="true" style="font-size:16px;color:DodgerBlue;"></span>
               </button>
           </div>
 	</div>
 
     </div>
     </div>
+  </div>
+
   </nav>
 
 </nav>

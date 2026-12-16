@@ -60,29 +60,29 @@ textarea:focus {
         {% if "change_dataset" in dataset_perms %}
         {% if request.user|has_group:"Dataset_Manager" %}
          <span id='edit_message' style="padding-right: 1.8em;"></span>
-         <button id='enable_edit' class='btn btn-secondary navbar-btn'>{% trans "Edit" %}</button>
+         <button id='enable_edit' class='btn btn-secondary btn-default navbar-btn'>{% trans "Edit" %}</button>
          {% endif %}
          {% endif %}
     </div>
 
     <table class='table table-responsive table-responsive-light' style="width:1200px;">
-        <tr><th style="width:250px;">{% trans "Dataset name" %}</th>
+        <tr><th class="th th-light" style="width:250px;">{% trans "Dataset name" %}</th>
             <td class="td td-light">{{dataset.name}}</td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Acronym" %}</th>
-            <td class='edit edit_area' align="left" id='acronym' name='acronym'
+        <tr><th class="th th-light" style="width:250px;">{% trans "Acronym" %}</th>
+            <td class='edit edit_area td td-light' align="left" id='acronym' name='acronym'
                 value="{{datasetform.acronym.value|default:'-'}}">{{dataset.acronym}}</td>
         </tr>
-        <tr><th style="width:250px;">Number of glosses</th>
-            <td>{{nr_of_public_glosses}} public glosses, {{nr_of_glosses}} total</td>
+        <tr><th class="th th-light" style="width:250px;">Number of glosses</th>
+            <td class="td td-light">{{nr_of_public_glosses}} public glosses, {{nr_of_glosses}} total</td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Accessible by others" %}</th>
-            <td class="edit edit_check" id='is_public' type="hidden" value='{% if dataset.is_public %}True{% else %}False{% endif %}' name="is_public">
+        <tr><th class="th th-light" style="width:250px;">{% trans "Accessible by others" %}</th>
+            <td class="edit edit_check td td-light" id='is_public' type="hidden" value='{% if dataset.is_public %}True{% else %}False{% endif %}' name="is_public">
                 {% if dataset.is_public %}True{% else %}False{% endif %}
             </td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Owner &amp; Contact person(s)" %}</th>
-            <td class="table-cell">
+        <tr><th class="th th-light" style="width:250px;">{% trans "Owner &amp; Contact person(s)" %}</th>
+            <td class="table-cell td td-light">
                 <div style="display:inline-block;">
                 {% for owner in dataset.owners.all %}
                     {% if forloop.last %}
@@ -105,7 +105,7 @@ textarea:focus {
                                    placeholder='{% trans "Name of User" %}' name="gebruiker" >
                             <input type="hidden" autocomplete="off"/>
                             </td>
-                            <td>
+                            <td class="td td-light">
                             <input class='btn btn-primary' id='add_owner' name='add_owner' type='submit' value='{% trans "Add Owner" %}'>
                             </td>
                         </tr>
@@ -118,7 +118,7 @@ textarea:focus {
         </tr>
         <tr>
              {% with datasetform.fields|get_item:'prominent_media' as prominent_media %}
-             <th style="width:250px;"><label for="prominent_media">{{prominent_media.label}}</label></th>
+             <th class="th th-light" style="width:250px;"><label for="prominent_media">{{prominent_media.label}}</label></th>
              <td class='td td-light' style='width:20em;' >
                 <div class="editmode" style="display:none;">
                 <form id="prominent_media_form" method="POST"
@@ -144,38 +144,38 @@ textarea:focus {
              </td>
              {% endwith %}
         </tr>
-        <tr><th style="width:250px;">{% trans "Description" %}</th>
-            <td class='edit edit_area' align="left" id='description' name='description'
+        <tr><th class="th th-light" style="width:250px;">{% trans "Description" %}</th>
+            <td class='edit edit_area td td-light' align="left" id='description' name='description'
                 placeholder='{% trans "Description" %}'
                 value="{{datasetform.description.value}}">{{dataset.description|wordwrap:120|linebreaks}}</td></tr>
-        <tr><th style="width:250px;">{% trans "Sign language" %}</th>
+        <tr><th class="th th-light" style="width:250px;">{% trans "Sign language" %}</th>
             <td class="td td-light">{{dataset.signlanguage.name}} ({{dataset.signlanguage.description}})</td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Translation languages" %}</th>
+        <tr><th class="th th-light" style="width:250px;">{% trans "Translation languages" %}</th>
             <td class="td td-light">{% for tl in dataset.translation_languages.all %}{{tl.name}}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Default language" %}</th>
+        <tr><th class="th th-light" style="width:250px;">{% trans "Default language" %}</th>
             {% csrf_token %}
-            <td class='edit edit_default_language' id='default_language'
+            <td class='edit edit_default_language td td-light' id='default_language'
                 value='{{datasetform.default_language.value}}'>{{dataset.default_language}}</td></tr>
-        <tr><th style="width:250px;">{% trans "Conditions for data citation and usage" %}</th>
-            <td class='edit edit_area' id='conditions_of_use' name='conditions_of_use'
+        <tr><th class="th th-light" style="width:250px;">{% trans "Conditions for data citation and usage" %}</th>
+            <td class='edit edit_area td td-light' id='conditions_of_use' name='conditions_of_use'
                 placeholder='{% trans "Conditions of use by others" %}'
                 value="{{datasetform.conditions_of_use.value|default:''}}">
                 <p>{{dataset.conditions_of_use|wordwrap:120|linebreaks}}</p></td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Copyright statement" %}</th>
-            <td class='edit edit_area' id='copyright' name='copyright'
+        <tr><th class="th th-light" style="width:250px;">{% trans "Copyright statement" %}</th>
+            <td class='edit edit_area td td-light' id='copyright' name='copyright'
                 placeholder='{% trans "Copyright statement" %}'
                 value="{{datasetform.copyright.value|default:''}}">{{dataset.copyright|wordwrap:120|linebreaks}}</td>
         </tr>
-        <tr><th style="width:250px;">{% trans "Reference" %}</th>
-            <td class='edit edit_area' id='reference' name='reference'
+        <tr><th class="th th-light" style="width:250px;">{% trans "Reference" %}</th>
+            <td class='edit edit_area td td-light' id='reference' name='reference'
                 placeholder='{% trans "Reference" %}'
                 value="{{datasetform.reference.value|default:''}}">{{dataset.reference|wordwrap:120|linebreaks}}</td>
         </tr>
-        <tr><th>{% trans "Use Provenance Model" %}</th>
-            <td class="edit edit_check" id='use_provenance' type="hidden" value='{% if dataset.use_provenance %}True{% else %}False{% endif %}' name="use_provenance">
+        <tr><th class="th th-light">{% trans "Use Provenance Model" %}</th>
+            <td class="edit edit_check td td-light" id='use_provenance' type="hidden" value='{% if dataset.use_provenance %}True{% else %}False{% endif %}' name="use_provenance">
                 {% if dataset.use_provenance %}True{% else %}False{% endif %}
             </td>
         </tr>

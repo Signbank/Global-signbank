@@ -9,6 +9,7 @@
     <title>{% block bootstrap3_title %}Global Signbank{% endblock %}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css">
 
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css">
 
     <link rel="stylesheet" type="text/css" href="{{ STATIC_URL }}{% primary_css %}">
     <link rel="stylesheet" type="text/css" href="{{ STATIC_URL }}css/style-twilight.css">
@@ -19,7 +20,7 @@
 
     {% block extrahead %}{% endblock %}
   </head>
-  <body class='body body-light'>
+  <body class='body body-light' style="background-color:var(--ultron);color:var(--beam);background-size:cover;">
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
