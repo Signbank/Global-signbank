@@ -1,5 +1,6 @@
 Django==6.0.4
 django-bootstrap3==26.3
+django-bootstrap5==26.4
 django-colorfield==0.14.0
 django-guardian==3.5.2
 django-modeltranslation==0.20.6

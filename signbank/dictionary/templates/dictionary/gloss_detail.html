@@ -1,13 +1,14 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
+{% load django_bootstrap5 %}
 {% load annotation_idgloss_translation %}
 {% load field_choice %}
 {% load tagging_tags %}
 {% load affiliation_tags %}
 {% load underscore_to_space %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Sign for {{gloss}}{% endblocktrans %}
 {% endblock %}
 
@@ -380,9 +381,9 @@
             $('.videonmeplayer_right').hide();
         });
 
-        $('#searchquery').css({'margin-bottom': 10, 'padding-bottom': 10});
-        $('#definitionblock').css({'padding-top': Math.round($('#searchquery').height() + $('#signinfo').height() + 10)});
-        $('#view_tabs').css({'padding-top': 10, 'margin-top': 10});
+        $('#searchquery').css({'margin-bottom': 20, 'padding-bottom': 20});
+        $('#definitionblock').css({'padding-top': Math.round($('#searchquery').height() + $('#signinfo').height() + 20)});
+        $('#view_tabs').css({'padding-top': 20, 'margin-top': 20});
 
         $('#show_left').click(function()
         {
@@ -465,21 +466,21 @@
 {% endblock %}
 
 {% block content %}
-    <nav class="navbar navbar-light" id="searchquery" style="background-color:inherit; color:inherit;z-index: 50;">
+    <nav class="navbar navbar-expand-md navbar-light container-fluid border-bottom" id="searchquery" style="background-color:inherit; color:inherit;z-index: 50;">
     <table class="table-responsive">
     <tr>
     {% if SHOW_QUERY_PARAMETERS_AS_BUTTON %}
-    <td>
-    <button class="btn btn-primary"><span data-toggle='modal' data-target='#display_query_parameters'
+    <td class="td td-light">
+    <button class="btn btn-primary"><span data-bs-toggle='modal' data-bs-target='#display_query_parameters'
             style="z-index: 50;height:20px">{% trans "QUERY" %}</span></button>&nbsp;&nbsp;
     </td>
     {% endif %}
-    <td>
-    <div id="searchresults" class='navbar navbar-light' style="overflow-y:hidden;border:0;box-sizing:content-box;z-index: 50;">
+    <td class="td td-light">
+    <div id="searchresults" style="overflow-y:hidden;border:0;box-sizing:content-box;z-index: 50;">
         {% if request.session.search_results %}{# See if search_results in sessions is empty #}
 
         <div id="results-inline" class="btn-group" role="group" aria-label="search results"
-             style="white-space:nowrap;">
+             style="white-space:nowrap;background-color:inherit;">
         </div>
         {% endif %}
     </div>
@@ -511,32 +512,32 @@
                     <p>{% trans "No fields are filled in for this gloss." %}</p>
                     {% else %}
                     <input type='hidden' name='use_default_query_parameters' value='default_parameters'>
-                        <table class="table table-condensed" style="z-index:0;padding-top: 100px;width:1000px;">
+                        <table class="table table-sm table-condensed" style="z-index:0;padding-top: 100px;width:1000px;">
                             <thead id = 'default_query_table_header'>
                                     <tr>
-                                    <th style="width: 500px;border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                    <th class="th th-light" style="width: 500px;border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% trans "Field" %}</th>
-                                    <th style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                    <th class="th th-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% trans "Value" %}</th>
                                     </tr>
                             </thead>
                             <tbody>
                             {% for key, value in default_query_parameters.items %}
-                            <tr><td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                            <tr><td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{{default_query_parameters_mapping|get_item:key}}</td>
                                 {% if '[]' in key %}
-                            <td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                            <td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% for qv in default_query_parameters_values_mapping|get_item:key %}<button
                                     class="btn btn-primary btn-sm disabled">{{qv}}</button>{% if not forloop.last %} {% endif %}{% endfor %}</td>
                                 {% elif key == 'tags' %}
-                                    <td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                    <td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% for qv in default_query_parameters_values_mapping|get_item:key %}
                                        <div class='tagQP' >
                                             <span class='tagname' style="user-select:none;">{{qv|underscore_to_space}}</span>
                                        </div>
                                         {% if not forloop.last %} {% endif %}{% endfor %}</td>
                                 {% else %}
-                                        <td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                        <td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                         border-top: 1px solid grey; border-right: 1px solid grey;">{{default_query_parameters_values_mapping|get_item:key}}</td>
                                 {% endif %}
                             </tr>
@@ -546,30 +547,30 @@
                     {% endif %}
                 {% else %}
                         <input type='hidden' name='use_default_query_parameters' value='query_parameters'>
-                        <table class="table table-condensed" style="z-index:0;padding-top: 100px;width:1000px;">
+                        <table class="table table-sm table-condensed" style="z-index:0;padding-top: 100px;width:1000px;">
                             <thead id = 'query_table_header'>
-                                    <tr><th style="width: 500px;border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                    <tr><th class="th th-light" style="width: 500px;border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% trans "Field" %}</th>
-                                    <th style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                    <th class="th th-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% trans "Value" %}</th></tr>
                             </thead>
                             <tbody>
                             {% for key, value in query_parameters.items %}
-                            <tr><td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                            <tr><td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{{query_parameters_mapping|get_item:key}}</td>
                                 {% if '[]' in key %}
-                            <td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                            <td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% for qv in query_parameters_values_mapping|get_item:key %}<button
                                     class="btn btn-primary btn-sm disabled">{{qv}}</button>{% if not forloop.last %} {% endif %}{% endfor %}</td>
                                 {% elif key == 'tags' %}
-                                    <td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                    <td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                             border-top: 1px solid grey; border-right: 1px solid grey;">{% for qv in query_parameters_values_mapping|get_item:key %}
                                        <div class='tagQP' >
                                             <span class='tagname' style="user-select:none;">{{qv|underscore_to_space}}</span>
                                        </div>
                                         {% if not forloop.last %} {% endif %}{% endfor %}</td>
                                 {% else %}
-                                        <td style="border-bottom: 1px solid grey; border-left: 1px solid grey;
+                                        <td class="td td-light" style="border-bottom: 1px solid grey; border-left: 1px solid grey;
                                         border-top: 1px solid grey; border-right: 1px solid grey;">{{query_parameters_values_mapping|get_item:key}}</td>
                                 {% endif %}
                             </tr>
@@ -608,9 +609,9 @@
 
 {% get_obj_perms request.user for gloss.lemma.dataset as "dataset_perms" %}
 
-<div id="signinfo" class='navbar navbar-collapse' style="background-color:inherit;border:0;">
+<div class="navbar navbar-light container-fluid" id="signinfo" style="background-color:inherit;border-top:10px;padding-top:40px;">
 
-    <div id="view_tabs" style="margin-right:15px;margin-top:10px;z-index:75;" class='view-tabs view-tabs-light'>
+    <div id="view_tabs" style="margin-right:15px;margin-top:10px;z-index:75;" class='view-tabs view-tabs-light flex-row'>
     <ul class='nav nav-tabs nav-tabs-light'>
         {% if gloss.lemma.dataset.is_public and gloss.inWeb %}
         <li class="nav-item">
@@ -636,10 +637,9 @@
         </li>
     </ul>
     </div>
-</div>
 
 {% if "change_dataset" in dataset_perms %}
-    <div class='pull-right' style="margin-right:15px;margin-top:120px;">
+    <div id="gloss_edit_buttons" class='float-end position-sticky' style="background-color:inherit;border-top:10px;padding-top:40px;">
 
         <div>
             <form id="use_lookaheads_form" method="POST">
@@ -655,7 +655,7 @@
         </div>
 
          {% if perms.dictionary.add_gloss and selected_datasets|length > 1 %}
-         <button id='copy_gloss_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#copy_gloss_modal'>{% trans "Copy" %}</button>
+         <button id='copy_gloss_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#copy_gloss_modal'>{% trans "Copy" %}</button>
 
           <div class="modal fade" id="copy_gloss_modal" role="dialog" aria-labelledby="#modalGlossCopy" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -674,12 +674,12 @@
                       {% csrf_token %}
                       <table class='table' style='width: 1200px;margin-left:20px;'>
                          <tr>
-                             <th>{% trans "Source Dataset" %}</th>
-                             <th>{{gloss.lemma.dataset.acronym}}</th>
+                             <th class="th th-light">{% trans "Source Dataset" %}</th>
+                             <th class="th th-light">{{gloss.lemma.dataset.acronym}}</th>
                          </tr>
                          <tr>
-                             <th><label for='dataset'>{% trans "Target Dataset" %}</label></th>
-                             <td><span>
+                             <th class="th th-light"><label for='dataset'>{% trans "Target Dataset" %}</label></th>
+                             <td class="td td-light"><span>
                                  {% for s_dataset in selected_datasets %}
                                  {% get_obj_perms request.user for s_dataset as "s_dataset_perms" %}
                                  {% if "change_dataset" in s_dataset_perms %}
@@ -713,7 +713,7 @@
         {% endif %}
 
         {% if user.is_superuser and selected_datasets|length > 1 %}
-         <button id='move_gloss_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#move_gloss_modal'>{% trans "Move" %}</button>
+         <button id='move_gloss_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#move_gloss_modal'>{% trans "Move" %}</button>
 
           <div class="modal fade" id="move_gloss_modal" role="dialog" aria-labelledby="#modalGlossMove" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -738,7 +738,7 @@
                         {% endblocktrans %}
                         {% if related_objects.keys %}
                         <p>{% trans "This gloss is related to other glosses:" %}</p>
-                        <table class="table table-condensed table-bordered">
+                        <table class="table table-sm table-condensed table-bordered">
                             {% for key, glosses in related_objects.items %}
                             <tr>
                                 <td style="width:240px">{{key}}</td>
@@ -756,12 +756,12 @@
                       {% csrf_token %}
                       <table class='table' style='width: 1200px;margin-left:20px;'>
                          <tr>
-                             <th>{% trans "Source Dataset" %}</th>
-                             <th>{{gloss.lemma.dataset.acronym}}</th>
+                             <th class="th th-light">{% trans "Source Dataset" %}</th>
+                             <th class="th th-light">{{gloss.lemma.dataset.acronym}}</th>
                          </tr>
                          <tr>
-                             <th><label for='dataset'>{% trans "Target Dataset" %}</label></th>
-                             <td><span>
+                             <th class="th th-light"><label for='dataset'>{% trans "Target Dataset" %}</label></th>
+                             <td class="td td-light"><span>
                                  {% for s_dataset in selected_datasets %}
                                  {% get_obj_perms request.user for s_dataset as "s_dataset_perms" %}
                                  {% if "change_dataset" in s_dataset_perms %}
@@ -793,10 +793,11 @@
 
     </div>
     {% endif %}
+</div>
 
 <div class="clearfix"></div>
 
-<div id="definitionblock">
+<div id="definitionblock" style="padding-top:20px;">
 
     {% url 'dictionary:protected_media' '' as protected_media_url %}
     <div id="leftblock">
@@ -806,17 +807,17 @@
     {% for perspvideo in gloss.get_perspective_videos %}
         {% if perspvideo.perspective == 'left' %}
         <button class="btn video_button" id="show_left" style="font-size:18px;background-color:transparent;">
-            <span class="glyphicon glyphicon-facetime-video" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
+            <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
         </button>
         {% endif %}
     {% endfor %}
     <button class="btn video_button active" id="show_middle" style="font-size:18px;background-color:transparent;">
-        <span class="glyphicon glyphicon-user"></span>
+        <span class="bi bi-person-fill"></span>
     </button>
     {% for perspvideo in gloss.get_perspective_videos %}
         {% if perspvideo.perspective == 'right' %}
         <button class="btn video_button" id="show_right" style="font-size:18px;background-color:transparent;">
-            <span class="glyphicon glyphicon-facetime-video" style="transform:rotateZ(210deg);height:auto;"></span></button>
+            <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;"></span></button>
         {% endif %}
     {% endfor %}
     </div>
@@ -834,11 +835,11 @@
         </div>
         <div id="buttonbar" style="background-color:transparent;">
         <button class="btn" id="play_perspective" onclick="play_perspective();"
-                style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-play"></span></button>
+                style="font-size:16px;background-color:transparent;"><span class="bi bi-play-fill"></span></button>
         <button class="btn" id="pause_perspective" onclick="pause_perspective();"
-                style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-pause"></span></button>
+                style="font-size:16px;background-color:transparent;"><span class="bi bi-pause-fill"></span></button>
         <button class="btn" id="fullscreen_perspective" onclick="openFullscreen();"
-                style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-fullscreen"></span></button>
+                style="font-size:16px;background-color:transparent;"><span class="bi bi-arrows-fullscreen"></span></button>
         </div>
         <br>
     {% else %}
@@ -898,7 +899,7 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>
+                                <th class="th th-light">
                                     <div class="wrap">
                                         <video src="" id="gum" playsinline autoplay muted></video>
                                         <div class="overlay">
@@ -909,7 +910,7 @@
                                         </div>
                                     </div>
                                 </th>
-                                <th>
+                                <th class="th th-light">
                                     <div class="wrap">
                                         <video id="recorded"></video>
                                     </div>
@@ -1000,7 +1001,7 @@
                     <div class='modal-body'>
 
                         <div style="width:800px;">
-                            <table class='table table-condensed'>
+                            <table class='table table-sm table-condensed'>
                                 <tbody class="tbody tbody-light">
                                     <tr>
                                         <td id="stills_gloss_video">
@@ -1041,27 +1042,27 @@
 
 <br><br>
 <!-- Perspective videos -->
-   <div class="edit_only panel panel-default panel-light" style="z-index:0;">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#perspectivevideos'>{% trans "Upload Perspective Videos" %}
+   <div class="edit_only card panel panel-default panel-light" style="z-index:0;">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#perspectivevideos'>{% trans "Upload Perspective Videos" %}
         </div>
         <div id='perspectivevideos' class='collapse in'>
-            <div class="panel panel-default panel-light">
+            <div class="card panel panel-default panel-light">
             {% if gloss.has_perspective_videos %}
                <table class='table table-responsive' style="text-align: left;width:100%;">
                 <tr style="overflow-y:auto;">
                     <td style="display:inline-block;">
                     {% for perspvideo in gloss.get_perspective_videos %}
                         <div class="table-responsive" style="display:inline-block;">
-                         <table class="table table-condensed" style="text-align: left;">
+                         <table class="table table-sm table-condensed" style="text-align: left;">
                          <tr>
-                           <td class="editform" style="width:10em;">
+                           <td class="editform td td-light" style="width:10em;">
                              {% if perspvideo.perspective == 'left' %}
-                             <span class="glyphicon glyphicon-facetime-video" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
+                             <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
                              {% elif perspvideo.perspective == 'right' %}
-                             <span class="glyphicon glyphicon-facetime-video" style="transform:rotateZ(210deg);height:auto;"></span>
+                             <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;"></span>
                             {% endif %}
-                           <span class='glyphicon glyphicon-trash perspvideo-delete' data-toggle='modal' data-target='#delete_perspvideo_modal_{{perspvideo.id}}'></span>
+                           <span class='bi bi-trash perspvideo-delete' data-bs-toggle='modal' data-bs-target='#delete_perspvideo_modal_{{perspvideo.id}}'></span>
                              <div class="modal fade" id="delete_perspvideo_modal_{{perspvideo.id}}" role="dialog" aria-labelledby="#modalDeletePersp" aria-hidden="true">
                                  <div class="modal-dialog modal-sm">
                                     <div class="modal-content">
@@ -1142,8 +1143,8 @@
         <fieldset>
          <h4>{% trans "Delete Sign" %}</h4>
          <button id='delete_gloss_btn' class='btn btn-danger' style="width:auto;"
-                 data-toggle='modal'
-                 data-target='#delete_gloss_modal'>{% trans "Delete Sign" %}</button>
+                 data-bs-toggle='modal'
+                 data-bs-target='#delete_gloss_modal'>{% trans "Delete Sign" %}</button>
         </fieldset>
     </div>
     <br/><br/><br/>
@@ -1163,7 +1164,7 @@
                     {% if related_objects.keys %}
                     <p>{% trans "This sign is related to other signs:" %}</p>
                     <br>
-                    <table class="table table-condensed table-bordered">
+                    <table class="table table-sm table-condensed table-bordered">
                         {% for key, glosses in related_objects.items %}
                         <tr>
                             <td style="width:240px">{{key}}</td>
@@ -1193,12 +1194,12 @@
 </div>
 
     <div class='panel-group' id="definition" style="z-index: 0;opacity:.99; position: static;">
-        <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' id='general_heading'
-             data-toggle='collapse' data-target='#general'>{% trans "General Description" %}
+        <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' id='general_heading'
+             data-bs-toggle='collapse' data-bs-target='#general'>{% trans "General Description" %}
         </div>
         <div id='general' class='collapse'>
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;">
                 {% if perms.dictionary.change_gloss %}
                 <div>
                 {% csrf_token %}
@@ -1215,10 +1216,10 @@
                 {% endif %}
             </div>
 
-        <table class='table table-condensed table-condensed-light' style="width:100%;">
+        <table class='table table-sm table-condensed table-condensed-light' style="width:100%;">
             {% csrf_token %}
             <tr>
-            <td colspan="2">
+            <td class='td td-light' colspan="2">
                 <div id='tags' style="z-index: 0;opacity:.99; position: relative; background-color: inherit;">
                 <fieldset>
                   {% tags_for_object gloss as tag_list %}
@@ -1251,7 +1252,9 @@
                             method="post" enctype="multipart/form-data">
                        {% csrf_token %}
                        <table>
-                       <tr><td class="td td-light">{{tagform.tag}}</td><td><input class='btn btn-primary' type='submit' value='{% trans "Add Tag" %}'></td></tr>
+                       <tr><td class="td td-light">{{tagform.tag}}</td>
+                           <td class='td td-light'><input class='btn btn-primary' type='submit' value='{% trans "Add Tag" %}'></td>
+                       </tr>
                        </table>
                       </form>
                   </div>
@@ -1261,7 +1264,7 @@
             </td>
             </tr>
             <tr>
-            <td colspan="2">
+            <td class='td td-light' colspan="2">
 
                 <div id='affs' style="z-index: 0;opacity:.99; position: relative; background-color: inherit;">
                 <fieldset>
@@ -1297,7 +1300,7 @@
                    {% csrf_token %}
                    <table>
                    <tr><td class="td td-light">{{affiliationform.affiliation}}</td>
-                       <td><input class='btn btn-primary' type='submit' value='{% trans "Add Affiliation" %}'></td>
+                       <td class='td td-light'><input class='btn btn-primary' type='submit' value='{% trans "Add Affiliation" %}'></td>
                    </tr>
                    </table>
                   </form>
@@ -1315,9 +1318,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:auto;">{% trans "Source" %}</th>
+                <th class="th th-light" style="width:auto;">{% trans "Source" %}</th>
                 {% with glossform.fields|get_item:'release_information' as release_information_field %}
-                <td class="editform-general" style="width:auto;">
+                <td class="editform-general td td-light" style="width:auto;">
                     <div>
                     <input class='text_release_information form-control form-control-light' type="text" name="release_information"
                            value="{{release_information_field.initial}}" size="50"
@@ -1334,9 +1337,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:auto;">{% trans "Trigger" %}</th>
+                <th class="th th-light" style="width:auto;">{% trans "Trigger" %}</th>
                 {% with glossform.fields|get_item:'trigger' as trigger_field %}
-                <td class="editform-general" style="width:auto;">
+                <td class="editform-general td td-light" style="width:auto;">
                     <span>
                     <textarea class='text_trigger form-control form-control-light'
                               name="trigger" cols="25" rows="2"
@@ -1354,35 +1357,35 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Dialect" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Dialect" %}</th>
                 {% with glossform.fields|get_item:'dialect' as dialect_field %}
-                <td style="width:auto;" id="multiselect_value_dialect" data-name="dialect">
+                <td class="td td-light" style="width:auto;" id="multiselect_value_dialect" data-name="dialect">
 
                 </td>
-                <td class="editdialectform">
+                <td class="editdialectform td td-light">
                     <div>
                     <input class='multiselect_dialect form-control form-control-light dialecttypeahead' type="text" size="60"
                            id="dialect_multiselect" data-category="general" autocomplete="off" name="dialect" >
                     </div>
                 </td>
-                <td id="dialect_hidden_input_values" class="editform-general">
+                <td id="dialect_hidden_input_values" class="editform-general td td-light">
 
                 </td>
                 {% endwith %}
             </tr>
 
             <tr>
-                <th style="width:300px;">{% trans "Lemma ID Gloss" %}</th>
-                <td colspan="2"><span id="lemma">{{gloss.lemma}}
+                <th class="th th-light" style="width:300px;">{% trans "Lemma ID Gloss" %}</th>
+                <td class="td td-light" colspan="2"><span id="lemma">{{gloss.lemma}}
                         {% if lemma_group %}
-                            <a href='{{lemma_group_url}}' title='{% trans "Show Lemma Group" %}'><span class="glyphicon glyphicon-th-list"></span></a>
+                            <a href='{{lemma_group_url}}' title='{% trans "Show Lemma Group" %}'><span class="bi bi-list"></span></a>
                         {% endif %}
                     </span>
                 </td>
             </tr>
             <tr class="lemma_buttons" id="lemma_buttons_group" style="width:auto;">
-                <th></th>
-                <td colspan="2">
+                <th class="th th-light"></th>
+                <td class="td td-light" colspan="2">
                     <div id="lemma_buttons">
                         <button id='show_edit_lemma_form' type="button"
                                 style="width:auto;" class='btn btn-primary btn-space lemma-button'
@@ -1398,7 +1401,7 @@
                 </td>
             </tr>
             <tr id="lemma_forms_row" style="width:auto;">
-                <th></th>
+                <th class="th th-light"></th>
                 <td id="lemma_forms_cell" class='td td-light' colspan="2">
                 <span>
                 <form id='set_lemma_form'
@@ -1440,29 +1443,29 @@
 
             {% for lang, annotation_idgloss_translation in annotation_idgloss.items %}
             <tr>
-                <th style="width:300px;">
+                <th class="th th-light" style="width:300px;">
                     {% trans "Annotation ID Gloss" %}
                     {% if SHOW_DATASET_INTERFACE_OPTIONS %} ({{ lang.name }}) {% endif %}
                 </th>
 
-                <td class='editform-general' style="width:auto;color:inherit;">
+                <td class='editform-general td td-light' style="width:auto;color:inherit;">
                     <div>
                     <input class='form-control form-control-light' id='annotation_idgloss_{{lang.language_code_2char}}_text'
                            name="annotation_idgloss_{{lang.language_code_2char}}" type="text" maxlength="80" size="50"
                            value="{{annotation_idgloss_translation}}" data-category="general" >
                     </div>
                 </td>
-                <td class="edit_only">
+                <td class="edit_only td td-light">
                     <div>
                     <button id='button_annotation_idgloss_{{lang.language_code_2char}}_text' type="button" style="color:red;font-size:16px;background-color:transparent;border:none;"
                             title='{% trans "Save" %} {{lang.name}}' value="{{gloss.id}}" data-language="{{lang.language_code_2char}}"
-                            class='btn btn-primary btn-space lemma-button quick_set_annotation' data-category="general"><span class="glyphicon glyphicon-check"></span></button>
+                            class='btn btn-primary btn-space lemma-button quick_set_annotation' data-category="general"><span class="bi bi-check"></span></button>
                     </div>
                 </td>
             </tr>
             <tr class="read_only">
-                <th></th>
-                <td>
+                <th class="th th-light"></th>
+                <td class="td td-light">
 
                 {% for morphdef_id, morphdef_display in simultaneous_morphology_display %}
                 <span class="gloss_detail_morpheme"><a href='{% url "dictionary:admin_morpheme_view" pk=morphdef_id %}'>
@@ -1482,13 +1485,13 @@
 
         <table class='table table-condensed table-condensed-light' style="width:100%;">
             <tr>
-                <th style="width:300px;">{% trans "Senses" %}</th>
-                <td>
+                <th class="th th-light" style="width:300px;">{% trans "Senses" %}</th>
+                <td class="td td-light">
                     <table class='table table-condensed' style="table-layout: fixed">
                         {% for sense in senses %}
                             <tr>
                                 {% if "change_dataset" in dataset_perms %}
-                                <td class="edit_only" style="width:20px">
+                                <td class="edit_only td td-light" style="width:20px">
                                         {% if not forloop.first %}
                                         <span class='sense-icon'><a href='{% url "dictionary:sort_sense" gloss.id forloop.counter "up" %}' style="color:red;">&#x25B2;</a></span>
                                         <br>
@@ -1498,10 +1501,10 @@
                                         {% endif %}
                                 </td>
                                 {% endif %}
-                                <td style="width:20px">
+                                <td class="td td-light" style="width:20px">
                                     {{forloop.counter}}.
                                 </td>
-                                <td style="width:400px;">
+                                <td class="td td-light" style="width:400px;">
                                     {% if sense.get_sense_translations_dict_without %}
                                         {% for key, value in sense.get_sense_translations_dict_without.items %}
                                             {{key}}: {{value}}
@@ -1509,9 +1512,9 @@
                                         {% endfor %}
                                     {% endif %}<br><br>
                                 </td>
-                                <td class="edit_only" style="width:50px">
+                                <td class="edit_only td td-light" style="width:50px">
                                     {% if "change_dataset" in dataset_perms %}
-                                        <span class='glyphicon glyphicon-trash sense_delete sense-icon pull-right' style="color:red"  data-toggle='modal' data-target='#delete_sense_modal_{{sense.id}}'></span>
+                                        <span class='bi bi-trash sense_delete sense-icon float-end' style="color:red"  data-bs-toggle='modal' data-bs-target='#delete_sense_modal_{{sense.id}}'></span>
                                         <div class="modal fade modal-sense" id="delete_sense_modal_{{sense.id}}" role="dialog" aria-labelledby="#modalTitleDeleteSense" aria-hidden="true">
                                             <div class="modal-dialog modal-lg left-modal">
                                                 <div class="modal-content modal-content-sense">
@@ -1533,7 +1536,7 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <span class='sense-icon glyphicon glyphicon-edit sense_edit pull-right' style="color:red" data-toggle='modal' data-target='#edit_sense_modal_{{sense.id}}'></span>
+                                        <span class='sense-icon bi bi-pencil sense_edit float-end' style="color:red" data-bs-toggle='modal' data-bs-target='#edit_sense_modal_{{sense.id}}'></span>
                                         <div class="modal fade modal-sense" id="edit_sense_modal_{{sense.id}}" role="dialog" aria-labelledby="#modalTitleEditSense" aria-hidden="true">
                                             <div class="modal-dialog modal-lg left-modal">
                                                 <div class="modal-content modal-content-sense">
@@ -1547,21 +1550,21 @@
                                                         <table style="margin-left:50px;">
                                                             <tr>
                                                                 {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
-                                                                    <th>{{dataset_lang.name}}</th>
+                                                                    <th class="th th-light">{{dataset_lang.name}}</th>
                                                                 {% endfor %}
                                                             </tr>
                                                             <tr>
                                                                 {% with sense|sense_translations_dict_with:'\n' as sense_translations_dict %}
                                                                 {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
                                                                     {% if not dataset_lang.name in sense_translations_dict %}
-                                                                    <td><textarea {% if settings.SHARE_SENSES %} class="sensetranslationtypeahead" {% endif %}
+                                                                    <td class="td td-light"><textarea {% if settings.SHARE_SENSES %} class="sensetranslationtypeahead" {% endif %}
                                                                         name="{{ dataset_lang.name }}" rows="10" cols="20"
                                                                         placeholder="keyword 1&#10;keyword 2&#10;..."></textarea></td>
                                                                     {% else %}
                                                                         {% for key, value in sense_translations_dict.items %}
                                                                             {% if key|slugify == dataset_lang|slugify %}
                                                                             {% with value|splitlines as value_lines %}
-                                                                                <td><textarea {% if settings.SHARE_SENSES %} class="sensetranslationtypeahead" {% endif %}
+                                                                                <td class="td td-light"><textarea {% if settings.SHARE_SENSES %} class="sensetranslationtypeahead" {% endif %}
                                                                                     name="{{key}}" rows="10" cols="20"
                                                                                     placeholder="keyword 1&#10;keyword 2&#10;...">{{value_lines|safe}}</textarea></td>
                                                                             {% endwith %}
@@ -1584,7 +1587,7 @@
                                     {% endif %}
                                     {% with sense_to_similar_senses|get_item:sense.id as similar_senses %}
                                     {% if similar_senses %}
-                                        <span class='glyphicon glyphicon-link sense_link' data-toggle='modal' data-target='#link_sense_modal_{{sense.id}}'></span>
+                                        <span class='bi bi-link sense_link' data-bs-toggle='modal' data-bs-target='#link_sense_modal_{{sense.id}}'></span>
                                         <div class="modal fade modal-sense" id="link_sense_modal_{{sense.id}}" role="dialog" aria-labelledby="#modalTitleSimilarSense" aria-hidden="true">
                                             <div class="modal-dialog modal-lg left-modal">
                                                 <div class="modal-content modal-content-sense" style="width:calc(({{gloss.lemma.dataset.translation_languages.count}}+3)*200px);">
@@ -1595,27 +1598,27 @@
                                                         {% csrf_token %}
                                                         <input type="hidden" name="dataset" value="{{gloss.lemma.dataset.id}}"/>
                                                         <input type="hidden" name="glossid" value="{{gloss.id}}"/> -->
-                                                        <table class='table table-condensed'>
+                                                        <table class='table table-sm table-condensed'>
                                                             <tr>
                                                                 {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
-                                                                    <th>{{dataset_lang.name}}</th>
+                                                                    <th class="th th-light">{{dataset_lang.name}}</th>
                                                                 {% endfor %}
-                                                                <th>In gloss</th>
-                                                                <th>Number of example sentences</th>
+                                                                <th class="th th-light">In gloss</th>
+                                                                <th class="th th-light">Number of example sentences</th>
                                                             </tr>
                                                             {% for similar_sense in similar_senses %}
                                                             <tr>
                                                                 {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
                                                                     {% for key, value in similar_sense.items %}
                                                                         {% if key|slugify == dataset_lang|slugify %}
-                                                                            <td>{{value}}</td>
+                                                                            <td class="td td-light">{{value}}</td>
                                                                         {% endif %}
                                                                     {% endfor %}
                                                                 {% endfor %}
 
                                                                 {% for key, value in similar_sense.items %}
                                                                     {% if key|slugify == 'inglosses' %}
-                                                                        <td>
+                                                                        <td class="td td-light">
                                                                         {% for found_gloss_ann, found_gloss_id in value %}
                                                                             <a href="{{PREFIX_URL}}/dictionary/gloss/{{found_gloss_id}}">{{found_gloss_ann}} ({{found_gloss_id}})</a>
                                                                         {% endfor %}
@@ -1625,7 +1628,7 @@
 
                                                                 {% for key, value in similar_sense.items %}
                                                                     {% if key|slugify == 'sentence_count' %}
-                                                                        <td>{{value}}</td>
+                                                                        <td class="td td-light">{{value}}</td>
                                                                     {% endif %}
                                                                 {% endfor %}
 
@@ -1646,12 +1649,12 @@
                                     {% endif %}
                                     {% endwith %}
                                 </td>
-                                <td style="width:400px;">
-                                    <table class='table table-condensed' style="table-layout: fixed">
+                                <td class="td td-light" style="width:400px;">
+                                    <table class='table table-sm table-condensed' style="table-layout: fixed">
                                         {% for examplesentence in sense.ordered_examplesentences %}
                                             <tr>
                                                 {% if "change_dataset" in dataset_perms %}
-                                                <td class="edit_only" style="width:20px">
+                                                <td class="edit_only td td-light" style="width:20px">
                                                     {% if not forloop.first %}
                                                     <span class='sense-icon'><a href='{% url "dictionary:sort_examplesentence" sense.id gloss.id forloop.counter "up" %}' style="color:red;">&#x25B2;</a></span>
                                                     <br>
@@ -1661,7 +1664,7 @@
                                                     {% endif %}
                                                 </td>
                                                 {% endif %}
-                                                <td>
+                                                <td class="td td-light">
                                                     {% if examplesentence.sentenceType %}
                                                     <i>{{examplesentence.sentenceType.name}}</i>
                                                     {% else %}
@@ -1674,14 +1677,14 @@
                                                         {{key}}: {{value}} {% if not forloop.last %}<br>{% endif %}
                                                     {% endfor %}<br><br>
                                                 </td>
-                                                <td class="edit_only" style="width:90px">
+                                                <td class="edit_only td td-light" style="width:90px">
                                                     {% if examplesentence.has_video %}
-                                                        <span class="pull-right"><img data-target="#exampleVidModal_{{examplesentence.id}}" data-toggle="modal" src='{{STATIC_URL}}images/playvideo.png' style="width:25px; height:25px; margin: 0px; cursor: pointer;"></span>
+                                                        <span class="float-end"><img data-bs-target="#exampleVidModal_{{examplesentence.id}}" data-bs-toggle="modal" src='{{STATIC_URL}}images/playvideo.png' style="width:25px; height:25px; margin: 0px; cursor: pointer;"></span>
                                                     {% endif %}
                                                     {% if "change_dataset" in dataset_perms %}
-                                                        <span class = "sense-icon pull-right"><a href='{% url "dictionary:add_sentence_video" glossid=gloss.id examplesentenceid=examplesentence.id %}'><img src='{{STATIC_URL}}images/addvideo.png' style="width:25px; height:25px; margin: 0px; cursor: pointer;"></a></span>
+                                                        <span class = "sense-icon float-end"><a href='{% url "dictionary:add_sentence_video" glossid=gloss.id examplesentenceid=examplesentence.id %}'><img src='{{STATIC_URL}}images/addvideo.png' style="width:25px; height:25px; margin: 0px; cursor: pointer;"></a></span>
                                                         {% if examplesentence.has_video %}
-                                                            <span class="sense-icon pull-right">
+                                                            <span class="sense-icon float-end">
                                                                 <form class="formbutton" action="{{PREFIX_URL}}/video/deletesentencevideo/{{examplesentence.id}}" method='post'>
                                                                 {% csrf_token %}
                                                                 <input type=image value="" src='{{STATIC_URL}}images/deletevideo.png' alt = "submit" style='width: 25px; height: 25px; margin: 0px; cursor: pointer;'>
@@ -1690,7 +1693,7 @@
                                                         {% endif %}
 
                                                         <br><br>
-                                                        <span class='glyphicon glyphicon-trash examplestc_delete sense-icon pull-right' style="color:red"  data-toggle='modal' data-target='#delete_examplestc_modal_{{examplesentence.id}}'></span>
+                                                        <span class='bi bi-trash examplestc_delete sense-icon float-end' style="color:red"  data-bs-toggle='modal' data-bs-target='#delete_examplestc_modal_{{examplesentence.id}}'></span>
                                                         <div class="modal fade modal-sense" id="delete_examplestc_modal_{{examplesentence.id}}" role="dialog" aria-labelledby="#modalTitleDeleteExamplestc" aria-hidden="true">
                                                             <div class="modal-dialog modal-lg left-modal">
                                                                 <div class="modal-content modal-content-sense">
@@ -1713,7 +1716,7 @@
                                                             </div>
                                                         </div>
 
-                                                        <span class='glyphicon glyphicon-edit examplestc_edit sense-icon pull-right' style="color:red"  data-toggle='modal' data-target='#edit_examplestc_modal_{{examplesentence.id}}'></span>
+                                                        <span class='bi bi-pencil examplestc_edit sense-icon float-end' style="color:red"  data-bs-toggle='modal' data-bs-target='#edit_examplestc_modal_{{examplesentence.id}}'></span>
                                                         <div class="modal fade modal-sense" id="edit_examplestc_modal_{{examplesentence.id}}" role="dialog" aria-labelledby="#modalTitleEditExamplestc" aria-hidden="true">
                                                             <div class="modal-dialog modal-lg left-modal">
                                                                 <div class="modal-content modal-content-sense">
@@ -1780,8 +1783,8 @@
                                         {% endfor %}
                                         {% if "change_dataset" in dataset_perms %}
                                             <tr class="sense-icon edit_only">
-                                                <td>
-                                                    <button data-toggle='modal' data-target='#add_examplestc_modal_{{sense.id}}' class='sense-button btn btn-primary btn-space'>{% trans "Add an example sentence" %}</button>
+                                                <td class="td td-light">
+                                                    <button data-bs-toggle='modal' data-bs-target='#add_examplestc_modal_{{sense.id}}' class='sense-button btn btn-primary btn-space'>{% trans "Add an example sentence" %}</button>
                                                     <div class="modal fade modal-sense" id="add_examplestc_modal_{{sense.id}}" role="dialog" aria-labelledby="#modalTitleAddExamplestc" aria-hidden="true">
                                                         <div class="modal-dialog modal-lg left-modal">
                                                             <div class="modal-content modal-content-sense">
@@ -1824,9 +1827,9 @@
                         {% endfor %}
                         {% if "change_dataset" in dataset_perms %}
                             <tr class="sense-icon edit_only">
-                                <td></td>
-                                <td>
-                                    <button data-toggle='modal' data-target='#add_sense_modal_{{gloss.id}}' class='sense-button btn btn-primary btn-space sense-button sense_add'>{% trans "Add a sense" %}</button>
+                                <td class="td td-light"></td>
+                                <td class="td td-light">
+                                    <button data-bs-toggle='modal' data-bs-target='#add_sense_modal_{{gloss.id}}' class='sense-button btn btn-primary btn-space sense-button sense_add'>{% trans "Add a sense" %}</button>
                                     <div class="modal fade modal-sense" id="add_sense_modal_{{gloss.id}}" role="dialog" aria-labelledby="#modalTitleGloss" aria-hidden="true">
                                         <div class="modal-dialog modal-lg left-modal">
                                             <div class="modal-content modal-content-sense" style="width:calc({{gloss.lemma.dataset.translation_languages.count}}*300px);">
@@ -1839,12 +1842,12 @@
                                                     <table>
                                                         <tr>
                                                             {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
-                                                                <th>{{dataset_lang.name}}</th>
+                                                                <th class="th th-light">{{dataset_lang.name}}</th>
                                                             {% endfor %}
                                                         </tr>
                                                         <tr>
                                                             {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
-                                                                <td><textarea {% if settings.SHARE_SENSES %} class="sensetranslationtypeahead" {% endif %}
+                                                                <td class="td td-light"><textarea {% if settings.SHARE_SENSES %} class="sensetranslationtypeahead" {% endif %}
                                                                               name="{{dataset_lang.name}}" rows="10" cols="20"
                                                                               placeholder="keyword 1&#10;keyword 2&#10;..."></textarea></td>
                                                             {% endfor %}
@@ -1867,12 +1870,12 @@
             </tr>
 
         </table>
-        <table class='table table-condensed table-condensed-light' style="width:100%;">
+        <table class='table table-sm table-condensed table-condensed-light' style="width:100%;">
             <tr class="read_only">
-                <th>
+                <th class="th th-light">
                     {% trans "Synsets" %}
                 </th>
-                <td>
+                <td class="td td-light">
                     {% for synset in synsets %}
                         <span class="synset">
                             {% if synset.url %}
@@ -1888,7 +1891,7 @@
                 </td>
             </tr>
         </table>
-        <table class='table table-condensed table-condensed-light' style="width:auto;">
+        <table class='table table-sm table-condensed table-condensed-light' style="width:auto;">
             {% with show_field_row|get_item:"useInstr" as show_field %}
             {% if not show_field %}
             <tr class="empty_row_general">
@@ -1896,9 +1899,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Annotation instructions" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Annotation instructions" %}</th>
                 {% with glossform.fields|get_item:'useInstr' as useInstr_field %}
-                <td class="editform-general" style="width:auto;">
+                <td class="editform-general td td-light" style="width:auto;">
                     <div>
                     <input class='text_useInstr form-control form-control-light' type="text" name="useInstr"
                            value="{{useInstr_field.initial}}" size="50"
@@ -1915,9 +1918,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Word class" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Word class" %}</th>
                 {% with glossform.fields|get_item:'wordClass' as wordClass_field %}
-                <td class="editform-general" style="width:auto;">
+                <td class="editform-general td td-light" style="width:auto;">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="wordClass_cell">
                     <input class='form-control form-control-light wordClasstypeahead' type="text" size="50"
@@ -1951,14 +1954,14 @@
     </div>
 </div>
 {% if prominent_media_type and prominent_media_type.machine_value > 1 %}
-   <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#prominent_media'>{{gloss.lemma.dataset.get_prominent_media_display}}
+   <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#prominent_media'>{{gloss.lemma.dataset.get_prominent_media_display}}
         </div>
         <div id='prominent_media' class='collapse'>
-            <div class="panel panel-default panel-light">
+            <div class="card panel panel-default panel-light">
             <div class="table-responsive" style="display:inline-block;">
-            <table class="table table-condensed" style="text-align: left;">
+            <table class="table table-sm table-condensed" style="text-align: left;">
             <tr>
             {% for media_okay,pk,path,file_type,file_name, description in prominent_media %}
                 {% if media_okay and path %}
@@ -1969,9 +1972,9 @@
                                    playsinline muted style="height:200px;width:auto;"></video>
                             <div id="buttonbar_other_media_{{pk}}" style="background-color:transparent;">
                             <button class="btn" id="play_other_media_{{pk}}" onclick="play_other_media(this);" data-pk="{{pk}}"
-                                    style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-play"></span></button>
+                                    style="font-size:16px;background-color:transparent;"><span class="bi bi-play-fill"></span></button>
                             <button class="btn" id="pause_other_media_{{pk}}" onclick="pause_other_media(this);" data-pk="{{pk}}"
-                                    style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-pause"></span></button>
+                                    style="font-size:16px;background-color:transparent;"><span class="bi bi-pause-fill"></span></button>
                             </div>
                         </div>
                         <div>{{description}}</div>
@@ -1998,13 +2001,13 @@
 
 
    <!-- Non-manual videos -->
-   <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#nmevideos'>{% trans "Videos with Non-manual Elements" %}
+   <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#nmevideos'>{% trans "Videos with Non-manual Elements" %}
         </div>
-        <div id='nmevideos' class='collapse panel panel-default panel-light'>
+        <div id='nmevideos' class='card collapse panel panel-default panel-light'>
 
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                 {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -2025,11 +2028,11 @@
                         <div>
                     {% for videonme in gloss.get_nme_videos %}
                         <div class="table-responsive" style="display:inline-block;">
-                         <table class="table table-condensed" style="text-align: left;">
+                         <table class="table table-sm table-condensed" style="text-align: left;">
                          <tr>
-                           <td class="read_only_nme" style="width:2em;"></td>
-                           <td class="edit_only_nme" style="width:2em;">
-                           <span class='glyphicon glyphicon-trash nmevideo-delete' data-toggle='modal' data-target='#delete_nmevideo_modal_{{videonme.id}}'></span>
+                           <td class="read_only_nme td td-light" style="width:2em;"></td>
+                           <td class="edit_only_nme td td-light" style="width:2em;">
+                           <span class='bi bi-trash nmevideo-delete' data-bs-toggle='modal' data-bs-target='#delete_nmevideo_modal_{{videonme.id}}'></span>
                              <div class="modal fade" id="delete_nmevideo_modal_{{videonme.id}}" role="dialog" aria-labelledby="#modalDeleteNME" aria-hidden="true">
                                  <div class="modal-dialog modal-sm">
                                     <div class="modal-content">
@@ -2065,19 +2068,19 @@
                                                 <button class="btn video_button_nme" id="show_nme_{{videonme.offset}}_left"
                                                         data-offset="{{videonme.offset}}" onclick="show_nme_left(this);"
                                                         style="font-size:18px;background-color:transparent;">
-                                                    <span class="glyphicon glyphicon-facetime-video" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
+                                                    <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
                                                 </button>
                                                 {% endif %}
                                             <button class="btn video_button_nme active" id="show_nme_{{videonme.offset}}_middle"
                                                     data-offset="{{videonme.offset}}" onclick="show_nme_middle(this);"
                                                     style="font-size:18px;background-color:transparent;">
-                                                <span class="glyphicon glyphicon-user"></span>
+                                                <span class="bi bi-person-fill"></span>
                                             </button>
                                                 {% if videonme.has_right_perspective %}
                                                 <button class="btn video_button_nme" id="show_nme_{{videonme.offset}}_right"
                                                         data-offset="{{videonme.offset}}" onclick="show_nme_right(this);"
                                                         style="font-size:18px;background-color:transparent;">
-                                                    <span class="glyphicon glyphicon-facetime-video" style="transform:rotateZ(210deg);height:auto;"></span></button>
+                                                    <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;"></span></button>
                                                 {% endif %}
                                             </div>
                                             {% endif %}
@@ -2109,17 +2112,17 @@
                                                 <div id="buttonbar_nme_{{videonme.offset}}" style="background-color:transparent;">
                                                 <button class="btn" id="play_nme_{{videonme.offset}}_perspective"
                                                         onclick="play_perspective_nme(this);" data-offset="{{videonme.offset}}"
-                                                        style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-play"></span></button>
+                                                        style="font-size:16px;background-color:transparent;"><span class="bi bi-play-fill"></span></button>
                                                 <button class="btn" id="pause_nme_{{videonme.offset}}_perspective"
                                                         onclick="pause_perspective_nme(this);" data-offset="{{videonme.offset}}"
-                                                        style="font-size:16px;background-color:transparent;"><span class="glyphicon glyphicon-pause"></span></button>
+                                                        style="font-size:16px;background-color:transparent;"><span class="bi bi-pause-fill"></span></button>
                                                 </div>
                                            </div>
                                         </td>
                                    </tr>
                                    <tr class="read_only_nme">
                                    <td>
-                                   <table class="table table-condensed" style="border-spacing: 3px 12px;margin-top:10px;">
+                                   <table class="table table-sm table-condensed" style="border-spacing: 3px 12px;margin-top:10px;">
                                    {% with nme_video_descriptions|get_item:videonme as nme_descriptions %}
                                    {% for lang, description in nme_descriptions.items %}
                                    <tr>
@@ -2137,7 +2140,7 @@
                                        <form action="{{PREFIX_URL}}/dictionary/update/update_gloss_nmevideo/{{gloss.id}}/{{videonme.id}}"
                                              method='POST' id="nmevideo_update_{{videonme.id}}">
                                         {% csrf_token %}
-                                        <table class="table table-condensed" style="border-spacing: 3px 12px;margin-top:10px;">
+                                        <table class="table table-sm table-condensed" style="border-spacing: 3px 12px;margin-top:10px;">
                                         {% with nme_video_descriptions|get_item:videonme as nme_descriptions %}
                                         {% for lang, description in nme_descriptions.items %}
                                         <tr>
@@ -2190,10 +2193,10 @@
             </div>
         <div class="clearfix"></div>
         {% if "change_dataset" in dataset_perms %}
-        <div id="panel_upload_nmevideos" class="panel panel-default panel-light edit_only_nme"
+        <div id="panel_upload_nmevideos" class="card panel panel-default panel-light edit_only_nme"
              style="margin-top:20px;margin-bottom:20px;margin-left:50px;width:800px;" data-parent="#nmevideos">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#upload_nmevideos'>{% trans "Upload New NME Video" %}
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#upload_nmevideos'>{% trans "Upload New NME Video" %}
         </div>
         <div id='upload_nmevideos' class='collapse'>
             <div style="width:auto;height:auto;margin-top:20px;padding-left:50px;">
@@ -2216,9 +2219,9 @@
                         </table>
                         <br><br>
                         <span>{% trans "Add descriptions for the video:" %}</span>
-                            <table class="table table-condensed">
+                            <table class="table table-sm table-condensed">
                                 <tr>
-                                    <th style="width:200px;">{% trans "Index" %}</th>
+                                    <th class="th th-light" style="width:200px;">{% trans "Index" %}</th>
                                     <td class="td td-light" style='width:5em'>
                                         <input class='form-control form-control-light' name='offset' id='offset'
                                                type='number' min=0 value=0 style="width:5em;">
@@ -2226,7 +2229,7 @@
                                 </tr>
                                 {% for dataset_lang in gloss.lemma.dataset.translation_languages.all %}
                                 <tr>
-                                    <th style="width:200px;">{{dataset_lang.name}}</th>
+                                    <th class="th th-light" style="width:200px;">{{dataset_lang.name}}</th>
                                     <td class="td td-light"><input style="width:600px;"
                                                id="description_{{dataset_lang.language_code_2char}}"
                                                name="description_{{dataset_lang.language_code_2char}}"
@@ -2235,7 +2238,7 @@
                                 </tr>
                                 {% endfor %}
                                 <tr>
-                                <th>{% trans "Perspective" %}</th>
+                                <th class="th th-light">{% trans "Perspective" %}</th>
                                 <td class="td td-light" style='width:5em'>
                                     {{nmevideoform.nme_perspective}}
                                 </td>
@@ -2251,12 +2254,12 @@
    </div>
 
    <!-- Morphology -->
-   <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#morphology'>{% trans "Morphology" %}
+   <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#morphology'>{% trans "Morphology" %}
         </div>
         <div id='morphology' class='collapse'>
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;">
                  {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -2276,16 +2279,16 @@
                 <tr class="empty_row_morphology">
                 {% endif %}
                <td id="sequential_morphology_row">
-               <table class='table table-condensed table-condensed-light'>
+               <table class='table table-sm table-condensed table-condensed-light'>
                    <tbody class="tbody tbody-light">
                    <tr>
-                       <th colspan="3">{% trans "Sequential Morphology" %}</th>
+                       <th class="th th-light" colspan="3">{% trans "Sequential Morphology" %}</th>
                    </tr>
                    {% if gloss.parent_glosses.count > 0 %}
                   <tr>
-                      <th style="width:2em;" class="edit_only_morphology"></th>
-                      <th style="width:12em;">{% trans "Compound Part" %}</th>
-                      <th>{% trans "Component Sign" %}</th>
+                      <th style="width:2em;" class="edit_only_morphology th th-light"></th>
+                      <th class="th th-light" style="width:12em;">{% trans "Compound Part" %}</th>
+                      <th class="th th-light">{% trans "Component Sign" %}</th>
                   </tr>
 
                    {% for morphdef, translated_role, sign_display in sequential_morphology %}
@@ -2293,7 +2296,7 @@
                    <tr>
                        {% if "change_dataset" in dataset_perms %}
                          <td style='width:2em;' class="edit_only_morphology">
-                            <span class='glyphicon glyphicon-trash morphology-definition-delete' data-toggle='modal' data-target='#delete_morphology-definition_modal_{{morphdef.id}}'></span>
+                            <span class='bi bi-trash morphology-definition-delete' data-bs-toggle='modal' data-bs-target='#delete_morphology-definition_modal_{{morphdef.id}}'></span>
 
                              <div class="modal fade" id="delete_morphology-definition_modal_{{morphdef.id}}" role="dialog" aria-labelledby="#modalTitleComp" aria-hidden="true">
                                  <div class="modal-dialog modal-sm">
@@ -2342,16 +2345,16 @@
                   method='post' action="{% url 'dictionary:add_morphologydefinition' %}">
                {% csrf_token %}
                <input type='hidden' name='parent_gloss_id' value='{{gloss.id}}'>
-               <table class='table table-condensed'>
+               <table class='table table-sm table-condensed'>
                    <tr>
-                       <td style="width:2em;" class="edit_only_morphology"></td>
+                       <td style="width:2em;" class="edit_only_morphology td td-light"></td>
                        <td class="td td-light" style="width:12em;">{{morphologyform.role}}</td>
                        <td class="td td-light editform-morphology">
                            <input class='form-control form-control-light glosstypeahead glosstypeahead-light' size="80"
                                   placeholder='{% trans "Annotation ID Gloss" %}' id="morpheme_target" maxlength="80" autocomplete="off" >
                            <input type="hidden" name="morpheme_id" value="{{morphologyform.morpheme_id.value|default:''}}" id="morpheme_target_id" >
                        </td>
-                       <td><input id="add_component" class='btn btn-primary' value='{% trans "Add Component" %}' type='submit'></td>
+                       <td class="td td-light"><input id="add_component" class='btn btn-primary' value='{% trans "Add Component" %}' type='submit'></td>
                    </tr>
                </table>
             </form>
@@ -2364,28 +2367,28 @@
             {% else %}
             <tr class="empty_row_morphology">
             {% endif %}
-            <td id="simultaneous_morphology_row">
-            <table class='table table-condensed'>
+            <td id="simultaneous_morphology_row td td-light">
+            <table class='table table-sm table-condensed'>
                 <tr>
-                    <th colspan="4">{% trans "Simultaneous Morphology" %}</th>
+                    <th class="th th-light" colspan="4">{% trans "Simultaneous Morphology" %}</th>
                 </tr>
                 {% if SHOW_DATASET_INTERFACE_OPTIONS %}
                 {% if count_morphemes_in_dataset < 1 %}
                 <tr>
-                    <td colspan="4"><i>({% trans "There are no morphemes in the dataset of this gloss." %})</i></td>
+                    <td class="td td-light" colspan="4"><i>({% trans "There are no morphemes in the dataset of this gloss." %})</i></td>
                 </tr>
                 {% else %}
                 <tr>
-                    <th style="width:2em;" class="edit_only_morphology"></th>
-                    <th style="width:30em;">{% trans "Morpheme Gloss" %}</th>
-                    <th colspan="2">{% trans "Meaning in This Sign" %}</th>
+                    <th style="width:2em;" class="edit_only_morphology th th-light"></th>
+                    <th class="th th-light" style="width:30em;">{% trans "Morpheme Gloss" %}</th>
+                    <th class="th th-light" colspan="2">{% trans "Meaning in This Sign" %}</th>
                 </tr>
                 {% endif %}
                 {% else %}
                 <tr>
-                    <th style="width:2em;" class="edit_only_morphology"></th>
-                    <th style="width:30em;">{% trans "Morpheme Gloss" %}</th>
-                    <th colspan="2">{% trans "Meaning in This Sign" %}</th>
+                    <th style="width:2em;" class="edit_only_morphology th th-light"></th>
+                    <th class="th th-light" style="width:30em;">{% trans "Morpheme Gloss" %}</th>
+                    <th class="th th-light" colspan="2">{% trans "Meaning in This Sign" %}</th>
                 </tr>
                 {% endif %}
 
@@ -2393,8 +2396,8 @@
                 <tr>
                     <!-- Facility to delete this morpheme -->
                     {% if "change_dataset" in dataset_perms %}
-                     <td style='width:2em;' class="edit_only_morphology">
-                        <span class='glyphicon glyphicon-trash morpheme-definition-delete' data-toggle='modal' data-target='#delete_morpheme-definition_modal_{{morpheme.pk}}'></span>
+                     <td style='width:2em;' class="edit_only_morphology td td-light">
+                        <span class='bi bi-trash morpheme-definition-delete' data-bs-toggle='modal' data-bs-target='#delete_morpheme-definition_modal_{{morpheme.pk}}'></span>
 
                          <div class="modal fade" id="delete_morpheme-definition_modal_{{morpheme.pk}}" role="dialog" aria-labelledby="#modalTitleMrp" aria-hidden="true">
                              <div class="modal-dialog modal-sm">
@@ -2441,9 +2444,9 @@
                   method='post' action="{% url 'dictionary:add_morphemedefinition' glossid=gloss.id %}">
                {% csrf_token %}
                <input type='hidden' name='host_gloss_id' value='{{gloss.pk}}'>
-               <table class='table table-condensed'>
+               <table class='table table-sm table-condensed'>
                    <tr>
-                       <td style="width:2em;" class="edit_only_morphology"></td>
+                       <td style="width:2em;" class="edit_only_morphology td td-light"></td>
                        <td class="td td-light editform-morphology" style="width:700px;" colspan="3">
                            <input class='form-control form-control-light morphtypeahead morphtypeahead-light' size="100" type="text"
                                   placeholder='{% trans "Morpheme Gloss" %}' id="morpheme_gloss" value="" maxlength="100" autocomplete="off" >
@@ -2454,7 +2457,7 @@
                            <input class='form-control form-control-light' placeholder='{% trans "Meaning in This Sign" %}'
                                   name='description' value="{{morphemeform.description.value|default:''}}" type="text" >
                        </td>
-                       <td>
+                       <td class="td td-light">
                            <input class='btn btn-primary' value='{% trans "Add Morpheme" %}' type='submit'>
                        </td>
                    </tr>
@@ -2473,22 +2476,22 @@
             <tr class="empty_row_morphology">
             {% endif %}
             <td id="blend_morphology_row" >
-            <table class='table table-condensed'>
+            <table class='table table-sm table-condensed'>
                 <tr>
-                    <th colspan="4">{% trans "Blend Morphology" %}</th>
+                    <th class="th th-light" colspan="4">{% trans "Blend Morphology" %}</th>
                 </tr>
                 <tr>
-                    <th style="width:2em;" class="edit_only_morphology"></th>
-                    <th style="width:22em;">{% trans "Blend Gloss" %}</th>
-                    <th colspan="2">{% trans "Role in This Sign" %}</th>
+                    <th style="width:2em;" class="edit_only_morphology th th-light"></th>
+                    <th class="th th-light" style="width:22em;">{% trans "Blend Gloss" %}</th>
+                    <th class="th th-light" colspan="2">{% trans "Role in This Sign" %}</th>
                 </tr>
                 {% for blend, blend_display in blend_morphology %}
                 <tr>
                     <!-- Facility to delete this blend -->
                     {% if "change_dataset" in dataset_perms %}
                      <td style='width:2em;' class="edit_only_morphology">
-                        <span class='glyphicon glyphicon-trash blend-definition-delete' data-toggle='modal'
-                              data-target='#delete_blend-definition_modal_{{blend.pk}}'></span>
+                        <span class='bi bi-trash blend-definition-delete' data-bs-toggle='modal'
+                              data-bs-target='#delete_blend-definition_modal_{{blend.pk}}'></span>
 
                          <div class="modal fade" id="delete_blend-definition_modal_{{blend.pk}}" role="dialog"
                               aria-labelledby="#modalTitleBlend" aria-hidden="true">
@@ -2535,9 +2538,9 @@
                   method='post' action="{% url 'dictionary:add_blenddefinition' glossid=gloss.id %}">
                {% csrf_token %}
                <input type='hidden' name='host_gloss_id' value='{{gloss.pk}}'>
-               <table class='table table-condensed'>
+               <table class='table table-sm table-condensed'>
                    <tr>
-                       <td style="width:2em;" class="edit_only_morphology"></td>
+                       <td style="width:2em;" class="edit_only_morphology td td-light"></td>
                        <td class="td td-light editform-morphology" style="width:22em;">
                            <input class='form-control form-control-light morphemeblendtypeahead morphemeblendtypeahead-light' size="80"
                                   placeholder='{% trans "Blend Gloss" %}' id="morpheme_blend" maxlength="80" type="text" autocomplete="off" >
@@ -2547,7 +2550,7 @@
                        <td class="td td-light">
                            <input class='form-control form-control-light' placeholder='{% trans "Role in This Sign" %}'
                                   name='role' required="" value="{{blendform.role.value|default:''}}" type="text" ></td>
-                       <td><input class='btn btn-primary' value='{% trans "Add Blend" %}' type='submit'></td>
+                       <td class="td td-light"><input class='btn btn-primary' value='{% trans "Add Blend" %}' type='submit'></td>
                    </tr>
                </table>
                {# spacing div to allow room for typeahead dropdown #}
@@ -2563,18 +2566,18 @@
     </div>
 
     <!-- Phonology -->
-	<div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' id='phonology_heading'
-             data-toggle='collapse' data-target='#phonology'>{% trans "Phonology" %}
+	<div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' id='phonology_heading'
+             data-bs-toggle='collapse' data-bs-target='#phonology'>{% trans "Phonology" %}
                     {% if handedness and domhndsh %}
-                    <div class="pull-right">
+                    <div class="float-end">
                     <span id="hands-icon"><img id='phono-hands' src='{{STATIC_URL}}images/raised_hand_with_fingers_splayed.png' style="width:18px; height:auto; margin: 0px;"></span>
                     </div>
                     {% endif %}
                 <span id='phonology_message'></span>
         </div>
         <div id='phonology' class='collapse'>
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                  {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -2591,7 +2594,7 @@
                  {% endif %}
             </div>
 
-            <div class="pull-left edit_only_phonology" style="margin-top:20px;margin-bottom:10px;">
+            <div class="float-start edit_only_phonology" style="margin-top:20px;margin-bottom:10px;">
                 {% if perms.dictionary.change_gloss %}
                  <button id='add_variation_btn_{{gloss.id}}'
                          class="quick-save btn btn-primary edit-mode button-phonology-to-appear-in-edit-mode"
@@ -2602,11 +2605,11 @@
                 {% endif %}
             </div>
 
-        <table class='table table-condensed table-condensed-light phonology-table'>
+        <table class='table table-sm table-condensed table-condensed-light phonology-table'>
             {% csrf_token %}
             {% if gloss_variations %}
             <tr>
-                 <th style="width:300px;">{% trans "Phonological Variations" %}</th>
+                 <th class="th th-light" style="width:300px;">{% trans "Phonological Variations" %}</th>
                  <th class='th th-light' style="color:darkred; float:left;width:150px;border-top:0;">#1</th>
                  {% for gloss_variation in gloss_variations %}
                  <th class='th th-light' style="color:darkred">
@@ -2617,12 +2620,12 @@
                         value='{{gloss_variation.id}}' data-category="phonology"
                         data-url-template="/dictionary/update/make_phonological_variation_be_primary/{{gloss_variation.pk}}/"
                         data-fields="[]" data-panel="phonology"
-                        type="button"><span class='glyphicon glyphicon-star-empty'></span></button>
+                        type="button"><span class='bi bi-star'></span></button>
                      <button id='variant_delete_btn_{{gloss_variation.id}}' class="quick-save btn btn-primary edit-mode glyph-btn button-phonology-to-appear-in-edit-mode"
                         value='{{gloss_variation.id}}' data-category="phonology"
                         data-url-template="/dictionary/update/delete_phonological_variation/{{gloss_variation.pk}}/"
                         data-fields="[]" data-panel="phonology"
-                        type="button"><span class='glyphicon glyphicon-trash'></span></button>
+                        type="button"><span class='bi bi-trash'></span></button>
                      </span>
                  </th>
                  {% endfor %}
@@ -2668,11 +2671,11 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Handedness" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Handedness" %}</th>
                 {% with phonologyform.fields|get_item:'handedness' as handedness_field %}
                 {% with phonologyform.fields|get_item:'weakdrop' as weakdrop_field %}
                 {% with phonologyform.fields|get_item:'weakprop' as weakprop_field %}
-                <td class="editform-phonology" style="width:150px;">
+                <td class="editform-phonology td td-light" style="width:150px;">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div style="display:table-cell; width:50px;" id="handedness_cell">
                     <input class='form-control form-control-light handednesstypeahead' type="text"
@@ -2730,7 +2733,7 @@
                  {% with variant_form.fields|get_item:'handedness' as handedness_field %}
                  {% with variant_form.fields|get_item:'weakdrop' as weakdrop_field %}
                  {% with variant_form.fields|get_item:'weakprop' as weakprop_field %}
-                 <td class='editform-phonology' style="width:150px;">
+                 <td class='editform-phonology td td-light' style="width:150px;">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div style="display:table-cell; width:50px;" id="handedness_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light handednesstypeahead' type="text"
@@ -2792,10 +2795,10 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Strong Hand" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Strong Hand" %}</th>
                 {% with phonologyform.fields|get_item:'domhndsh' as gloss_domhndsh_field %}
                 {% with phonologyform.fields|get_item:'domhndsh_letter_or_number' as domhndsh_letter_or_number_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div style="display:table-cell;" id="domhndsh_cell">
                     <input class='form-control form-control-light domhndshtypeahead' type="text" size="25"
@@ -2840,7 +2843,7 @@
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'domhndsh' as domhndsh_field %}
                  {% with variant_form.fields|get_item:'domhndsh_letter_or_number' as domhndsh_letter_or_number_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div style="display:table-cell;" id="domhndsh_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light domhndshtypeahead' type="text" size="25"
@@ -2890,10 +2893,10 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Weak Hand" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Weak Hand" %}</th>
                 {% with phonologyform.fields|get_item:'subhndsh' as gloss_subhndsh_field %}
                 {% with phonologyform.fields|get_item:'subhndsh_letter_or_number' as subhndsh_letter_or_number_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div style="display:table-cell;" id="subhndsh_cell" >
                     <input class='form-control form-control-light subhndshtypeahead' type="text" size="25"
@@ -2939,7 +2942,7 @@
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'subhndsh' as subhndsh_field %}
                  {% with variant_form.fields|get_item:'subhndsh_letter_or_number' as subhndsh_letter_or_number_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div style="display:table-cell;" id="subhndsh_{{gloss_variation.id}}_cell" >
                     <input class='form-control form-control-light subhndshtypeahead' type="text" size="25"
@@ -2990,9 +2993,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Handshape Change" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Handshape Change" %}</th>
                 {% with phonologyform.fields|get_item:'handCh' as handCh_field %}
-                <td class="editform-phonology" style="width:auto;">
+                <td class="editform-phonology td td-light" style="width:auto;">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="handCh_cell">
                     <input class='form-control form-control-light handChtypeahead' type="text" size="40"
@@ -3021,7 +3024,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'handCh' as handCh_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="handCh_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light handChtypeahead' type="text" size="40"
@@ -3057,9 +3060,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Relation between Articulators" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Relation between Articulators" %}</th>
                 {% with phonologyform.fields|get_item:'relatArtic' as relatArtic_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="relatArtic_cell">
                     <input class='form-control form-control-light relatArtictypeahead' type="text" size="40"
@@ -3089,7 +3092,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'relatArtic' as relatArtic_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="relatArtic_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light relatArtictypeahead' type="text" size="40"
@@ -3125,9 +3128,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Location" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Location" %}</th>
                 {% with phonologyform.fields|get_item:'locprim' as locprim_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="locprim_cell">
                     <input class='form-control form-control-light locprimtypeahead' type="text" size="40"
@@ -3156,7 +3159,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'locprim' as locprim_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="locprim_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light locprimtypeahead' type="text" size="40"
@@ -3192,9 +3195,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Contact Type" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Contact Type" %}</th>
                 {% with phonologyform.fields|get_item:'contType' as contType_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="contType_cell">
                     <input class='form-control form-control-light contTypetypeahead' type="text" size="40"
@@ -3223,7 +3226,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'contType' as contType_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="contType_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light contTypetypeahead' type="text" size="40"
@@ -3259,9 +3262,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Movement Shape" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Movement Shape" %}</th>
                 {% with phonologyform.fields|get_item:'movSh' as movSh_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="movSh_cell">
                     <input class='form-control form-control-light movShtypeahead' type="text" size="40"
@@ -3290,7 +3293,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'movSh' as movSh_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="movSh_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light movShtypeahead' type="text" size="40"
@@ -3326,9 +3329,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Movement Direction" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Movement Direction" %}</th>
                 {% with phonologyform.fields|get_item:'movDir' as movDir_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="movDir_cell">
                     <input class='form-control form-control-light movDirtypeahead' type="text" size="40"
@@ -3357,7 +3360,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'movDir' as movDir_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="movDir_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light movDirtypeahead' type="text" size="40"
@@ -3395,9 +3398,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Repeating Movement" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Repeating Movement" %}</th>
                 {% with phonologyform.fields|get_item:'repeat' as repeat_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     <div class="editselect">
                     <select class="select_repeat form-control form-control-light" name="repeat"
                             id="repeat_select_value" data-category="phonology" data-initial="{{repeat_field.initial}}">
@@ -3415,7 +3418,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'repeat' as repeat_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                      <div class="editselect">
                      <select class="select_repeat form-control form-control-light" name="repeat"
                              id="repeat_{{gloss_variation.id}}_select_value" data-category="phonology" data-initial="{{repeat_field.initial}}">
@@ -3441,9 +3444,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Alternating Movement" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Alternating Movement" %}</th>
                 {% with phonologyform.fields|get_item:'altern' as altern_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     <div class="editselect">
                     <select class="select_altern form-control form-control-light" name="altern"
                             id="altern_select_value" data-category="phonology" data-initial="{{altern_field.initial}}">
@@ -3461,7 +3464,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'altern' as altern_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                      <div class="editselect">
                      <select class="select_altern form-control form-control-light" name="altern"
                              id="altern_{{gloss_variation.id}}_select_value" data-category="phonology" data-initial="{{altern_field.initial}}">
@@ -3486,9 +3489,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Relative Orientation: Movement" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Relative Orientation: Movement" %}</th>
                 {% with phonologyform.fields|get_item:'relOriMov' as relOriMov_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="relOriMov_cell">
                     <input class='form-control form-control-light relOriMovtypeahead' type="text" size="40"
@@ -3517,7 +3520,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'relOriMov' as relOriMov_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="relOriMov_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light relOriMovtypeahead' type="text" size="40"
@@ -3554,9 +3557,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Relative Orientation: Location" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Relative Orientation: Location" %}</th>
                 {% with phonologyform.fields|get_item:'relOriLoc' as relOriLoc_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="relOriLoc_cell">
                     <input class='form-control form-control-light relOriLoctypeahead' type="text" size="40"
@@ -3585,7 +3588,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'relOriLoc' as relOriLoc_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="relOriLoc_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light relOriLoctypeahead' type="text" size="40"
@@ -3621,9 +3624,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Orientation Change" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Orientation Change" %}</th>
                 {% with phonologyform.fields|get_item:'oriCh' as oriCh_field %}
-                <td class="editform-phonology">
+                <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="oriCh_cell">
                     <input class='form-control form-control-light oriChtypeahead' type="text" size="40"
@@ -3652,7 +3655,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'oriCh' as oriCh_field %}
-                 <td class="editform-phonology">
+                 <td class="editform-phonology td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="oriCh_{{gloss_variation.id}}_cell">
                     <input class='form-control form-control-light oriChtypeahead' type="text" size="40"
@@ -3688,9 +3691,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Virtual Object" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Virtual Object" %}</th>
                 {% with phonologyform.fields|get_item:'locVirtObj' as locVirtObj_field %}
-                <td class="editform-phonology" style="width:auto;">
+                <td class="editform-phonology td td-light" style="width:auto;">
                     <span>
                     <textarea class='text_locVirtObj form-control form-control-light'
                               name="locVirtObj" cols="25" rows="2"
@@ -3702,7 +3705,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'locVirtObj' as locVirtObj_field %}
-                 <td class="editform-phonology" style="width:auto;">
+                 <td class="editform-phonology td td-light" style="width:auto;">
                      <span>
                      <textarea class='text_locVirtObj form-control form-control-light'
                                name="locVirtObj" cols="25" rows="2"
@@ -3721,9 +3724,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Phonology Other" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Phonology Other" %}</th>
                 {% with phonologyform.fields|get_item:'phonOth' as phonOth_field %}
-                <td class="editform-phonology" style="width:auto;">
+                <td class="editform-phonology td td-light" style="width:auto;">
                     <span>
                     <textarea class='text_phonOth form-control form-control-light'
                               name="phonOth" cols="25" rows="2"
@@ -3735,7 +3738,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'phonOth' as phonOth_field %}
-                 <td class="editform-phonology" style="width:auto;">
+                 <td class="editform-phonology td td-light" style="width:auto;">
                      <span>
                      <textarea class='text_phonOth form-control form-control-light'
                                name="phonOth" cols="25" rows="2"
@@ -3754,9 +3757,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Mouth Gesture" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Mouth Gesture" %}</th>
                 {% with phonologyform.fields|get_item:'mouthG' as mouthG_field %}
-                <td class="editform-phonology" style="width:auto;">
+                <td class="editform-phonology td td-light" style="width:auto;">
                     <span>
                     <textarea class='text_mouthG form-control form-control-light'
                               name="mouthG" cols="25" rows="2"
@@ -3768,7 +3771,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'mouthG' as mouthG_field %}
-                 <td class="editform-phonology" style="width:auto;">
+                 <td class="editform-phonology td td-light" style="width:auto;">
                      <span>
                      <textarea class='text_mouthG form-control form-control-light'
                                name="mouthG" cols="25" rows="2"
@@ -3787,9 +3790,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Mouthing" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Mouthing" %}</th>
                 {% with phonologyform.fields|get_item:'mouthing' as mouthing_field %}
-                <td class="editform-phonology" style="width:auto;">
+                <td class="editform-phonology td td-light" style="width:auto;">
                     <div>
                     <textarea class='text_mouthing form-control form-control-light'
                               name="mouthing" cols="25" rows="2"
@@ -3801,7 +3804,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'mouthing' as mouthing_field %}
-                 <td class="editform-phonology" style="width:auto;">
+                 <td class="editform-phonology td td-light" style="width:auto;">
                      <span>
                      <textarea class='text_mouthing form-control form-control-light'
                                name="mouthing" cols="25" rows="2"
@@ -3820,9 +3823,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:300px;">{% trans "Phonetic Variation" %}</th>
+                <th class="th th-light" style="width:300px;">{% trans "Phonetic Variation" %}</th>
                 {% with phonologyform.fields|get_item:'phonetVar' as phonetVar_field %}
-                <td class="editform-phonology" style="width:auto;">
+                <td class="editform-phonology td td-light" style="width:auto;">
                     <span>
                     <textarea class='text_phonetVar form-control form-control-light'
                               name="phonetVar" cols="25" rows="2"
@@ -3834,7 +3837,7 @@
                  {% for gloss_variation in gloss_variations %}
                  {% with variation_forms|get_item:gloss_variation.id as variant_form %}
                  {% with variant_form.fields|get_item:'phonetVar' as phonetVar_field %}
-                 <td class="editform-phonology" style="width:auto;">
+                 <td class="editform-phonology td td-light" style="width:auto;">
                      <span>
                      <textarea class='text_phonetVar form-control form-control-light'
                                name="mouthing" cols="25" rows="2"
@@ -3853,20 +3856,20 @@
         </div>
     </div>
 
-    <div class="panel panel-default panel-light">
-            <div class='panel-heading panel-light' data-toggle='collapse'
-                 data-target='#minimalpairs'>{% trans "Minimal Pairs" %}
+    <div class="card panel panel-default panel-light">
+            <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+                 data-bs-target='#minimalpairs'>{% trans "Minimal Pairs" %}
             </div>
             <div id='minimalpairs' class='collapse'>
                 <div>
-                <table class='table table-condensed' id="header_mp_rows" style="margin-top:10px;table-layout:fixed;width:100%;">
+                <table class='table table-sm table-condensed' id="header_mp_rows" style="margin-top:10px;table-layout:fixed;width:100%;">
 
                 {% if minimalpairs %}
                    <tr>
-                       <th style="width:auto; padding:0px 0px;">{% trans "Annotation ID Gloss" %}</th>
-                       <th style="width:auto; padding:0px 0px;">{% trans "Field Name" %}</th>
-                       <th style="width:auto; padding:0px 0px;">{% trans "Source Sign Value" %}</th>
-                       <th style="width:auto; padding:0px 0px;">{% trans "Contrasting Sign Value" %}</th>
+                       <th class="th th-light" style="width:auto; padding:0px 0px;">{% trans "Annotation ID Gloss" %}</th>
+                       <th class="th th-light" style="width:auto; padding:0px 0px;">{% trans "Field Name" %}</th>
+                       <th class="th th-light" style="width:auto; padding:0px 0px;">{% trans "Source Sign Value" %}</th>
+                       <th class="th th-light" style="width:auto; padding:0px 0px;">{% trans "Contrasting Sign Value" %}</th>
                     </tr>
                 {% endif %}
                 </table>
@@ -3875,11 +3878,11 @@
     </div>
 
     <!-- Semantics -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse' data-target='#semantics'>{% trans "Semantics" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse' data-bs-target='#semantics'>{% trans "Semantics" %}
         </div>
         <div id='semantics' class='collapse'>
-            <div class='pull-right' style="margin-right:5px;margin-top:20px;margin-bottom:30px;">
+            <div class='float-end' style="margin-right:5px;margin-top:20px;margin-bottom:30px;">
              {% if perms.dictionary.change_gloss %}
              <div>
                 {% csrf_token %}
@@ -3896,7 +3899,7 @@
              {% endif %}
             </div>
 
-            <table class='table table-condensed table-condensed-light semantics-table'>
+            <table class='table table-sm table-condensed table-condensed-light semantics-table'>
             {% csrf_token %}
             {% with show_field_row|get_item:"semField" as show_field %}
             {% if not show_field %}
@@ -3905,18 +3908,18 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:240px;">{% trans "Semantic Field" %}</th>
+                <th class="th th-light" style="width:240px;">{% trans "Semantic Field" %}</th>
                 {% with semanticsform.fields|get_item:'semField' as semField_field %}
-                <td style="width:auto;" id="multiselect_value_semField" data-name="semField">
+                <td class="th th-light" style="width:auto;" id="multiselect_value_semField" data-name="semField">
 
                 </td>
-                <td class="editsemanticsform">
+                <td class="editsemanticsform td td-light">
                     <div>
                     <input class='multiselect_semField form-control form-control-light semFieldtypeahead' type="text" size="60"
                            id="semField_multiselect" data-category="semantics" autocomplete="off" name="semField" >
                     </div>
                 </td>
-                <td id="semField_hidden_input_values">
+                <td class="td td-light" id="semField_hidden_input_values">
                 </td>
                 {% endwith %}
             </tr>
@@ -3927,18 +3930,18 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:240px;">{% trans "Derivation history" %}</th>
+                <th class="th th-light" style="width:240px;">{% trans "Derivation history" %}</th>
                 {% with semanticsform.fields|get_item:'derivHist' as derivHist_field %}
-                <td style="width:auto;" id="multiselect_value_derivHist" data-name="derivHist">
+                <td class="td td-light" style="width:auto;" id="multiselect_value_derivHist" data-name="derivHist">
 
                 </td>
-                <td class="editsemanticsform">
+                <td class="editsemanticsform td td-light">
                     <div>
                     <input class='multiselect_derivHist form-control form-control-light derivHisttypeahead' type="text" size="60"
                            id="derivHist_multiselect" data-category="semantics" autocomplete="off" name="derivHist" >
                     </div>
                 </td>
-                <td id="derivHist_hidden_input_values">
+                <td class="td td-light" id="derivHist_hidden_input_values">
 
                 </td>
                 {% endwith %}
@@ -3950,9 +3953,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:240px;">{% trans "Named Entity" %}</th>
+                <th class="th th-light" style="width:240px;">{% trans "Named Entity" %}</th>
                 {% with semanticsform.fields|get_item:'namEnt' as namEnt_field %}
-                <td class="editform-semantics">
+                <td class="editform-semantics td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="namEnt_cell">
                     <input class='form-control form-control-light namEnttypeahead' type="text" size="40"
@@ -3986,9 +3989,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:240px;">{% trans "Valence" %}</th>
+                <th class="th th-light" style="width:240px;">{% trans "Valence" %}</th>
                 {% with semanticsform.fields|get_item:'valence' as valence_field %}
-                <td class="editform-semantics">
+                <td class="editform-semantics td td-light">
                     {% if use_lookaheads == 'lookaheads' %}
                     <div id="valence_cell">
                     <input class='form-control form-control-light valencetypeahead' type="text" size="40"
@@ -4022,9 +4025,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:auto;">{% trans "Iconic Image" %}</th>
+                <th class="th th-light" style="width:auto;">{% trans "Iconic Image" %}</th>
                 {% with semanticsform.fields|get_item:'iconImg' as iconImg_field %}
-                <td class="editform-semantics" style="width:auto;">
+                <td class="editform-semantics td td-light" style="width:auto;">
                     <div>
                     <input class='text_iconImg form-control form-control-light' type="text" name="iconImg"
                            value="{{iconImg_field.initial}}" size="50"
@@ -4040,9 +4043,9 @@
             <tr>
             {% endif %}
             {% endwith %}
-                <th style="width:auto;"><a target="_blank" href="https://concepticon.clld.org">{% trans "Concepticon Concept Set" %}</a></th>
+                <th class="th th-light" style="width:auto;"><a target="_blank" href="https://concepticon.clld.org">{% trans "Concepticon Concept Set" %}</a></th>
                 {% with semanticsform.fields|get_item:'concConcSet' as concConcSet_field %}
-                <td class="editform-semantics" style="width:auto;">
+                <td class="editform-semantics td td-light" style="width:auto;">
                     <div>
                     <input class='text_concConcSet form-control form-control-light' type="text" name="concConcSet"
                            value="{{concConcSet_field.initial}}" size="50"
@@ -4060,18 +4063,18 @@
     </div>
 
     <!-- Relations to other signs -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#relations'>{% trans "Relations to Other Signs" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#relations'>{% trans "Relations to Other Signs" %}
                     {% if gloss.get_relations_count > 0 %}
-                    <div class="pull-right">
+                    <div class="float-end">
                     <span id="relations-icon"><img id='relations-arrows' src='{{STATIC_URL}}images/leftwards_arrow_over_rightwards_arrow.png'
                                                    style="width:15px; height:15px; margin: 0px;"></span>
                     </div>
                     {% endif %}
         </div>
         <div id='relations' class='collapse'>
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;">
                  {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -4083,13 +4086,13 @@
                  </div>
                  {% endif %}
             </div>
-           <table class='table table-condensed' style="z-index:1000;">
+           <table class='table table-sm table-condensed' style="z-index:1000;">
                {% for seen, rel, target_display in otherrelations %}
                <tr id='row_{{rel.id}}'>
                {% if "change_dataset" in dataset_perms %}
 
-                     <td style='width:2em;' class="edit_only_relations">
-                        <span class='glyphicon glyphicon-trash relation_delete' data-toggle='modal' data-target='#delete_relation_modal_{{rel.id}}'></span>
+                     <td style='width:2em;' class="edit_only_relations td td-light">
+                        <span class='bi bi-trash relation_delete' data-bs-toggle='modal' data-bs-target='#delete_relation_modal_{{rel.id}}'></span>
 
                          <div class="modal fade" id="delete_relation_modal_{{rel.id}}" role="dialog" aria-labelledby="#modalTitleRel" aria-hidden="true">
                              <div class="modal-dialog modal-sm">
@@ -4116,7 +4119,7 @@
 
                     </td>
                {% else %}
-                    <td class="edit_only_relations"></td>
+                    <td class="edit_only_relations td td-light"></td>
                {% endif %}
                     <td class="td td-light" id='relationrole_{{rel.id}}'>{{rel.get_role_display}}</td>
                     <td class="td td-light" id='relationtarget_{{rel.id}}'>
@@ -4137,7 +4140,7 @@
                  method='post' action='{% url "dictionary:add_relation" %}'>
                {% csrf_token %}
                <input type='hidden' name='sourceid' value='{{gloss.pk}}'>
-               <table class='table table-condensed'>
+               <table class='table table-sm table-condensed'>
                    <tr>
                        <td class="td td-light">{{relationform.role_fk}}</td>
                        <td class="td td-light">
@@ -4145,7 +4148,7 @@
                                   placeholder='{% trans "Annotation ID Gloss" %}' id="relation_target" maxlength="80" autocomplete="off" >
                            <input type="hidden" name="targetid" value="" id="relation_target_id" >
                        </td>
-                       <td><input class='btn btn-primary' value='Add Relation' type='submit'></td>
+                       <td class="td td-light"><input class='btn btn-primary' value='Add Relation' type='submit'></td>
                    </tr>
                </table>
                {# spacing div to allow room for typeahead dropdown #}
@@ -4158,11 +4161,11 @@
     </div>
 
 <!-- Relations to foreign signs -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#foreignrelations'>{% trans "Relations to Foreign Signs" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#foreignrelations'>{% trans "Relations to Foreign Signs" %}
                     {% if gloss.relationtoforeignsign_set.all %}
-                    <div class="pull-right">
+                    <div class="float-end">
                     <span id="forrelations-icon"><img id='forrelations-arrows'
                                                       src='{{STATIC_URL}}images/left_right_triangleheaded_arrow.png'
                                                       style="width:15px; height:15px; margin: 0px;"></span>
@@ -4170,7 +4173,7 @@
                     {% endif %}
         </div>
         <div id='foreignrelations' class='collapse'>
-                <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+                <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                      {% if perms.dictionary.change_gloss %}
                      <div>
                         {% csrf_token %}
@@ -4189,18 +4192,18 @@
                <div class="table-container" style="overflow-x:auto;width:max-content;">
                <table class='table table-responsive'>
 	                <tr>
-                        <th class="edit_only_foreignrelations" style='width:5em'></th>
-                        <th style='width:10em'>{% trans "Loan" %}</th>
-		                <th style='width:15em'>{% trans "Related Language" %}</th>
-		                <th style='width:20em'>{% trans "Gloss in Related Language" %}</th>
-                        <th class="edit_only_foreignrelations" style='width:2em'></th>
+                        <th class="edit_only_foreignrelations th th-light" style='width:5em'></th>
+                        <th class="th th-light" style='width:10em'>{% trans "Loan" %}</th>
+		                <th class="th th-light" style='width:15em'>{% trans "Related Language" %}</th>
+		                <th class="th th-light" style='width:20em'>{% trans "Gloss in Related Language" %}</th>
+                        <th class="edit_only_foreignrelations th th-light" style='width:2em'></th>
 		            </tr>
                    {% for rel in foreignrelations %}
                    {% with foreignrelations_forms|get_item:rel.id as foreignrelation_form %}
                    <tr id='foreign_{{rel.id}}'>
-                     <td class="edit_only_foreignrelations" style='width:5em !important'>
+                     <td class="edit_only_foreignrelations td td-light" style='width:5em !important'>
                         {% if "change_dataset" in dataset_perms %}
-                        <span class='glyphicon glyphicon-trash relationtoforeignsign_delete' data-toggle='modal' data-target='#delete_foreignrelation_modal_{{rel.id}}'></span>
+                        <span class='bi bi-trash relationtoforeignsign_delete' data-bs-toggle='modal' data-bs-target='#delete_foreignrelation_modal_{{rel.id}}'></span>
 
                          <div class="modal fade" id="delete_foreignrelation_modal_{{rel.id}}" role="dialog" aria-labelledby="#modalTitleForeign" aria-hidden="true">
                              <div class="modal-dialog modal-sm">
@@ -4228,7 +4231,7 @@
                          {% endif %}
                     </td>
                     {% with foreignrelation_form.fields|get_item:'loan' as loan_field %}
-                    <td class="editform-foreignrelations" id='foreignrelation_loan_{{rel.id}}'>
+                    <td class="editform-foreignrelations td td-light" id='foreignrelation_loan_{{rel.id}}'>
                         <div class="editselect">
                         <select class="select_foreignrelations form-control form-control-light" name="loan"
                                 id="foreignrelation_loan_{{rel.id}}_select_value" data-category="foreignrelations">
@@ -4244,7 +4247,7 @@
                     </td>
                     {% endwith %}
                     {% with foreignrelation_form.fields|get_item:'other_lang' as other_lang_field %}
-                    <td class="editform-foreignrelations" style="width:auto;">
+                    <td class="editform-foreignrelations td td-light" style="width:auto;">
                         <div>
                         <input class='form-control form-control-light' type="text" name="other_lang"
                                value="{{other_lang_field.initial}}"
@@ -4253,7 +4256,7 @@
                     </td>
                     {% endwith %}
                     {% with foreignrelation_form.fields|get_item:'other_lang_gloss' as other_lang_gloss_field %}
-                    <td class="editform-foreignrelations" style="width:auto;">
+                    <td class="editform-foreignrelations td td-light" style="width:auto;">
                         <div>
                         <input class='form-control form-control-light' type="text" name="other_lang_gloss"
                                value="{{other_lang_gloss_field.initial}}"
@@ -4261,7 +4264,7 @@
                         </div>
                     </td>
                     {% endwith %}
-                    <td class="edit_only_foreignrelations" style='width:2em;'>
+                    <td class="edit_only_foreignrelations td td-light" style='width:2em;'>
                         <button class="quick-save quick-save-row"
                                 data-url-template="/dictionary/update/update_gloss_foreignrelation/{{gloss.id}}/{{rel.id}}/"
                                 data-fields='[
@@ -4269,7 +4272,7 @@
                                     {"key":"foreignrelation-other-lang_{{rel.id}}","selector":"#foreignrelation_other_lang_{{rel.id}}_text"},
                                     {"key":"foreignrelation-other-lang-gloss_{{rel.id}}","selector":"#foreignrelation_other_lang_gloss_{{rel.id}}_text"}
                                 ]' type="button" data-panel="foreignrelations">
-                            <span class="glyphicon glyphicon-check"></span>
+                            <span class="bi bi-check"></span>
                         </button>
                     </td>
                    </tr>
@@ -4284,23 +4287,23 @@
                <form id='add_foreignrelations_form' method='post' action='{% url "dictionary:add_relationtoforeignsign" gloss.id %}'>
                    {% csrf_token %}
                    <input type='hidden' name='sourceid' value='{{gloss.pk}}'>
-                   <table class='table table-condensed'>
+                   <table class='table table-sm table-condensed'>
                    {% if not foreignrelations %}
 	                <tr>
-                        <th style='width:5em'></th>
-                        <th style='width:10em'>{% trans "Loan" %}</th>
-		                <th style='width:15em'>{% trans "Related Language" %}</th>
-		                <th style='width:20em'>{% trans "Gloss in Related Language" %}</th>
-                        <th style='width:2em'></th>
+                        <th class="th th-light" style='width:5em'></th>
+                        <th class="th th-light" style='width:10em'>{% trans "Loan" %}</th>
+		                <th class="th th-light" style='width:15em'>{% trans "Related Language" %}</th>
+		                <th class="th th-light" style='width:20em'>{% trans "Gloss in Related Language" %}</th>
+                        <th class="th th-light" style='width:2em'></th>
 		            </tr>
                    {% endif %}
                        <tr>
-                           <th style='width:5em'></th>
+                           <th class="th th-light" style='width:5em'></th>
                            <td class="td td-light"><input class='checkbox' name='loan' type='checkbox'></td>
                            <td class="td td-light"><input class='form-control form-control-light' placeholder='{% trans "Related Language" %}' name='other_lang' type='text'></td>
                            <td class="td td-light"><input class='form-control form-control-light' placeholder='{% trans "Gloss in Related Language" %}' name='other_lang_gloss' type='text'></td>
-                           <th style='width:2em'></th>
-                           <td><input class='btn btn-primary' value='{% trans "Add Relation to Foreign Sign" %}' type='submit'></td>
+                           <th class="th th-light" style='width:2em'></th>
+                           <td class="td td-light"><input class='btn btn-primary' value='{% trans "Add Relation to Foreign Sign" %}' type='submit'></td>
                        </tr>
                    </table>
                </form>
@@ -4310,13 +4313,13 @@
     </div>
 
     <!-- Publication status -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#publication'>{% trans "Publication Status" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#publication'>{% trans "Publication Status" %}
         </div>
 
         <div id="publication" class="collapse">
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;">
                  {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -4332,11 +4335,13 @@
                  {% endif %}
             </div>
 
-            <table class='table table-condensed'>
-                <tr class="read_only_publication"><th>{% trans "Creation Date" %}</th><td>{{gloss.creationDate}}</td></tr>
-                <tr class="read_only_publication"><th>{% trans "Publication Date" %}</th><td>{{gloss.publicationDate|default_if_none:''}}</td></tr>
-                <tr class="read_only_publication"><th>{% trans "Creator" %}</th>
-                    <td>{% for creator in gloss.creator.all %}
+            <table class='table table-sm table-condensed'>
+                <tr class="read_only_publication"><th class="th th-light">{% trans "Creation Date" %}</th>
+                    <td class="td td-light">{{gloss.creationDate}}</td></tr>
+                <tr class="read_only_publication"><th class="th th-light">{% trans "Publication Date" %}</th>
+                    <td class="td td-light">{{gloss.publicationDate|default_if_none:''}}</td></tr>
+                <tr class="read_only_publication"><th class="th th-light">{% trans "Creator" %}</th>
+                    <td class="td td-light">{% for creator in gloss.creator.all %}
                             {% if forloop.last %}
                                 {{creator.first_name}} {{creator.last_name}}
                             {% else %}
@@ -4347,13 +4352,14 @@
                 </tr>
 
                 {%if SHOW_DATASET_INTERFACE_OPTIONS %}
-                <tr class="read_only_publication"><th>{% trans "Dataset" %}</th><td id='dataset' colspan="2">{{gloss.lemma.dataset}}</td></tr>
+                <tr class="read_only_publication"><th class="th th-light">{% trans "Dataset" %}</th>
+                    <td id='dataset' class="td td-light" colspan="2">{{gloss.lemma.dataset}}</td></tr>
                 {% endif %}
 
                 <tr>
-                    <th style="width:240px;">{% trans "In the Web dictionary" %}</th>
+                    <th class="th th-light" style="width:240px;">{% trans "In the Web dictionary" %}</th>
                     {% with publicationform.fields|get_item:'inWeb' as inWeb_field %}
-                    <td class="editform-publication">
+                    <td class="editform-publication td td-light">
                         <div class="editselect">
                         <select class="select_inWeb form-control form-control-light" name="inWeb"
                                 id="inWeb_select_value" data-category="publication" data-initial="{{inWeb_field.initial}}">
@@ -4370,9 +4376,9 @@
                     {% endwith %}
                 </tr>
                 <tr>
-                    <th style="width:240px;">{% trans "Is this a proposed new sign?" %}</th>
+                    <th class="th th-light" style="width:240px;">{% trans "Is this a proposed new sign?" %}</th>
                     {% with publicationform.fields|get_item:'isNew' as isNew_field %}
-                    <td class="editform-publication">
+                    <td class="editform-publication td td-light">
                         <div class="editselect">
                         <select class="select_isNew form-control form-control-light" name="isNew"
                                 id="isNew_select_value" data-category="publication" data-initial="{{isNew_field.initial}}">
@@ -4389,9 +4395,9 @@
                     {% endwith %}
                 </tr>
                 <tr>
-                    <th style="width:240px;">{% trans "Exclude from ECV" %}</th>
+                    <th class="th th-light" style="width:240px;">{% trans "Exclude from ECV" %}</th>
                     {% with publicationform.fields|get_item:'excludeFromEcv' as excludeFromEcv_field %}
-                    <td class="editform-publication">
+                    <td class="editform-publication td td-light">
                         <div class="editselect">
                         <select class="select_excludeFromEcv form-control form-control-light" name="excludeFromEcv"
                                 id="excludeFromEcv_select_value" data-category="publication" data-initial="{{excludeFromEcv_field.initial}}">
@@ -4412,10 +4418,10 @@
     </div>
 
     <!-- Notes -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse' data-target='#definitions'>{% trans "Notes" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse' data-bs-target='#definitions'>{% trans "Notes" %}
                     {% if notes_groupedby_role.items %}
-                    <div class="pull-right">
+                    <div class="float-end">
                     <span id="document-icon"><img id='document' src='{{STATIC_URL}}images/document_with_text_and_picture.png'
                                                   style="width:15px; height:15px; margin: 0px;"></span>
                     </div>
@@ -4423,7 +4429,7 @@
         </div>
         <div id='definitions' class='collapse'>
 
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                 {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -4440,24 +4446,24 @@
             <div class="table-container" style="overflow-x:auto;width:max-content;">
             <table class='table table-responsive'>
               <tr>
-                  <th class="edit_only_notes" style='width:5em'></th>
-                  <th class="read_only_notes" style="width:10em">{% trans "Creation Date" %}</th>
-                  <th class="read_only_notes" style="width:10em">{% trans "Creator" %}</th>
-                  <th style='width:10em'>{% trans "Published" %}</th>
-                  <th class="edit_only_notes" style='width:10em'>{% trans "Index" %}</th>
-                  <th style='width:20em'>{% trans "Type" %}</th>
-                  <th style="width:auto;">{% trans "Text" %}</th>
-                  <th></th>
+                  <th class="edit_only_notes th th-light" style='width:5em'></th>
+                  <th class="read_only_notes th th-light" style="width:10em">{% trans "Creation Date" %}</th>
+                  <th class="read_only_notes th th-light" style="width:10em">{% trans "Creator" %}</th>
+                  <th class="th th-light" style='width:10em'>{% trans "Published" %}</th>
+                  <th class="edit_only_notes th th-light" style='width:10em'>{% trans "Index" %}</th>
+                  <th class="th th-light" style='width:20em'>{% trans "Type" %}</th>
+                  <th class="th th-light" style="width:auto;">{% trans "Text" %}</th>
+                  <th class="th th-light"></th>
               </tr>
                 {% for role_id, note_list in notes_groupedby_role.items %}
                 {% for def in note_list %}
                 {% with notes_forms|get_item:def.id as note_form %}
               <tr>
-                <td class="edit_only_notes" style="width:5em;">
+                <td class="edit_only_notes td td-light" style="width:5em;">
 
                    {% if "change_dataset" in dataset_perms %}
                     {% if not def.published and perms.dictionary.can_delete_unpublished or def.published and perms.dictionary.can_delete_published %}
-                    <span class='glyphicon glyphicon-trash definition_delete' data-toggle='modal' data-target='#delete_definition_modal_{{def.id}}'></span>
+                    <span class='bi bi-trash definition_delete' data-bs-toggle='modal' data-bs-target='#delete_definition_modal_{{def.id}}'></span>
 
                      <div class="modal fade" id="delete_definition_modal_{{def.id}}" role="dialog" aria-labelledby="#modalTitleNote" aria-hidden="true">
                          <div class="modal-dialog modal-sm">
@@ -4485,8 +4491,8 @@
                     {% endif %}
                     {% endif %}
                 </td>
-                <td class="read_only_notes">{{def.creationDate|default_if_none:''}}</td>
-                <td class="read_only_notes">{% for creator in def.creator.all %}
+                <td class="read_only_notes td td-light">{{def.creationDate|default_if_none:''}}</td>
+                <td class="read_only_notes td td-light">{% for creator in def.creator.all %}
                             {% if forloop.last %}
                                 {{creator.first_name}} {{creator.last_name}}
                             {% else %}
@@ -4494,7 +4500,7 @@
                             {% endif %}
                     {% endfor %}</td>
                 {% with note_form.fields|get_item:'published' as published_field %}
-                <td class="editform-notes" id='definitionpub_{{def.id}}'>
+                <td class="editform-notes td td-light" id='definitionpub_{{def.id}}'>
                     <div class="editselect">
                     <select class="select_published form-control form-control-light" name="published"
                             id="definitionpub_{{def.id}}_select_value" data-category="notes">
@@ -4509,7 +4515,7 @@
                     </div>
                 </td>
                 {% endwith %}
-                <td class="edit_only_notes" id='definitioncount_{{def.id}}_number'>
+                <td class="edit_only_notes td td-light" id='definitioncount_{{def.id}}_number'>
                     <input class='form-control form-control-light' name='count' id='definitioncount_{{def.id}}'
                            type='number' min=0 style="width:5em;" value={{def.count}} >
                 </td>
@@ -4530,13 +4536,13 @@
                     </div>
                 </td>
                 {% endwith %}
-                <td class="editform-notes" id="definition_{{def.id}}_textarea">
+                <td class="editform-notes td td-light" id="definition_{{def.id}}_textarea">
                     <div>
                     <textarea class='form-control form-control-light' name="text" cols="60" rows="1"
                               id="definition_{{def.id}}" data-category="notes">{{def.text}}</textarea>
                     </div>
                 </td>
-                 <td class="edit_only_notes" style='width:2em;'>
+                 <td class="edit_only_notes td td-light" style='width:2em;'>
                      <button class="quick-save quick-save-row"
                             data-url-template="/dictionary/update/update_gloss_note/{{gloss.id}}/{{def.id}}/"
                             data-fields='[
@@ -4545,7 +4551,7 @@
                                 {"key":"note-definitionrole_{{def.id}}","selector":"#definitionrole_{{def.id}}"},
                                 {"key":"note-definition_{{def.id}}","selector":"#definition_{{def.id}}"}
                             ]' type="button" data-panel="notes">
-                        <span class="glyphicon glyphicon-check"></span>
+                        <span class="bi bi-check"></span>
                      </button>
                  </td>
               </tr>
@@ -4564,11 +4570,11 @@
                  <table class='table table-responsive'>
                     {% if not notes_groupedby_role %}
                     <tr>
-                        <th style='width:5em'></th>
-                        <th style='width:10em'>{% trans "Published" %}</th>
-                        <th style='width:10em'>{% trans "Index" %}</th>
-                        <th style='width:20em'>{% trans "Type" %}</th>
-                        <th style="width:auto;">{% trans "Text" %}</th>
+                        <th class="th th-light" style='width:5em'></th>
+                        <th class="th th-light" style='width:10em'>{% trans "Published" %}</th>
+                        <th class="th th-light" style='width:10em'>{% trans "Index" %}</th>
+                        <th class="th th-light" style='width:20em'>{% trans "Type" %}</th>
+                        <th class="th th-light" style="width:auto;">{% trans "Text" %}</th>
                     </tr>
                     {% endif %}
                     <tr>
@@ -4585,11 +4591,11 @@
                         <td class="td td-light">{{definitionform.text}}</td>
                     </tr>
                      <tr>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td><input class='btn btn-primary' type='submit' value='{% trans "Save New Note" %}'></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"><input class='btn btn-primary' type='submit' value='{% trans "Save New Note" %}'></td>
                     </tr>
                  </table>
             </fieldset>
@@ -4604,10 +4610,10 @@
 
     <!-- Provenance -->
     {% if use_provenance %}
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse' data-target='#provenance'>{% trans "Provenance" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse' data-bs-target='#provenance'>{% trans "Provenance" %}
                     {% if provenance_groupedby_method.items %}
-                    <div class="pull-right">
+                    <div class="float-end">
                     <span id="provenance-icon"><img id='provenance_img' src='{{STATIC_URL}}images/document_with_text_and_picture.png'
                                                   style="width:15px; height:15px; margin: 0px;"></span>
                     </div>
@@ -4615,7 +4621,7 @@
         </div>
         <div id='provenance' class='collapse'>
 
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                 {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -4632,24 +4638,24 @@
             {% if provenance_groupedby_method %}
             <div class="table-container">
 
-            <table class='table table-condensed'>
+            <table class='table table-sm table-condensed'>
               <tr>
-                  <th class="edit_only_provenance" style='width:5em'></th>
-                  <th class="read_only_provenance" style="width:10em">{% trans "Creation Date" %}</th>
-                  <th class="read_only_provenance" style="width:10em">{% trans "Creator" %}</th>
-                  <th style='width:20em'>{% trans "Method" %}</th>
-                  <th style="width:400px;">{% trans "Description" %}</th>
-                  <th></th>
+                  <th class="edit_only_provenance th th-light" style='width:5em'></th>
+                  <th class="read_only_provenance th th-light" style="width:10em">{% trans "Creation Date" %}</th>
+                  <th class="read_only_provenance th th-light" style="width:10em">{% trans "Creator" %}</th>
+                  <th class="th th-light" style='width:20em'>{% trans "Method" %}</th>
+                  <th class="th th-light" style="width:400px;">{% trans "Description" %}</th>
+                  <th class="th th-light"></th>
               </tr>
               {% for method_id, prov_list in provenance_groupedby_method.items %}
 
               {% for prov in prov_list %}
               {% with provenance_forms|get_item:prov.id as prov_form %}
               <tr>
-                <td class="edit_only_provenance" style="width:5em;">
+                <td class="edit_only_provenance td td-light" style="width:5em;">
 
                    {% if "change_dataset" in dataset_perms %}
-                    <span class='glyphicon glyphicon-trash provenance_delete' data-toggle='modal' data-target='#delete_provenance_modal_{{prov.id}}'></span>
+                    <span class='bi bi-trash provenance_delete' data-bs-toggle='modal' data-bs-target='#delete_provenance_modal_{{prov.id}}'></span>
 
                      <div class="modal fade" id="delete_provenance_modal_{{prov.id}}" role="dialog" aria-labelledby="#modalTitleProvenance" aria-hidden="true">
                          <div class="modal-dialog modal-sm">
@@ -4676,8 +4682,8 @@
                      </div>
                     {% endif %}
                 </td>
-                <td class="read_only_provenance">{{prov.creationDate|default_if_none:''}}</td>
-                <td class="read_only_provenance">{% for creator in prov.creator.all %}
+                <td class="read_only_provenance td td-light">{{prov.creationDate|default_if_none:''}}</td>
+                <td class="read_only_provenance td td-light">{% for creator in prov.creator.all %}
                             {% if forloop.last %}
                                 {{creator.first_name}} {{creator.last_name}}
                             {% else %}
@@ -4701,20 +4707,20 @@
                     </div>
                 </td>
                 {% endwith %}
-                <td class="editform-provenance" id="provenancedescription_{{prov.id}}_textarea" style="height:80px;">
+                <td class="editform-provenance td td-light" id="provenancedescription_{{prov.id}}_textarea" style="height:80px;">
                     <div>
                     <textarea class='form-control form-control-light' name="description" cols="60" rows="2"
                               id="provenancedescription_{{prov.id}}" data-category="provenance">{{prov.description}}</textarea>
                     </div>
                 </td>
-                 <td class="edit_only_provenance" style='width:2em;'>
+                 <td class="edit_only_provenance td td-light" style='width:2em;'>
                         <button class="quick-save quick-save-row"
                                 data-url-template="/dictionary/update/update_gloss_provenance/{{gloss.id}}/{{prov.id}}/"
                                 data-fields='[
                                     {"key":"fprovenancemethod_{{prov.id}}","selector":"#provenancemethod_{{prov.id}}"},
                                     {"key":"provenancedescription_{{prov.id}}","selector":"#provenancedescription_{{prov.id}}"}
                                 ]' type="button" data-panel="provenance">
-                            <span class="glyphicon glyphicon-check"></span>
+                            <span class="bi bi-check"></span>
                         </button>
                  </td>
               </tr>
@@ -4733,9 +4739,9 @@
                  <table class='table'>
                     {% if not provenance_groupedby_method %}
                     <tr>
-                      <th style='width:5em'></th>
-                      <th style='width:20em'>{% trans "Method" %}</th>
-                      <th>{% trans "Description" %}</th>
+                      <th class="th th-light" style='width:5em'></th>
+                      <th class="th th-light" style='width:20em'>{% trans "Method" %}</th>
+                      <th class="th th-light">{% trans "Description" %}</th>
                     </tr>
                     {% endif %}
                     <tr>
@@ -4744,10 +4750,10 @@
                         <td class="td td-light">{{provenanceform.description}}</td>
                     </tr>
                      <tr>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td><input class='btn btn-primary' type='submit' value='{% trans "Save New Provenance" %}'></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"></td>
+                        <td class="td td-light"><input class='btn btn-primary' type='submit' value='{% trans "Save New Provenance" %}'></td>
                     </tr>
                  </table>
             </fieldset>
@@ -4762,14 +4768,14 @@
     {% endif %}
 
     <!-- Example sentences -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#exSentence'>{% trans "Example Sentences" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#exSentence'>{% trans "Example Sentences" %}
         </div>
 
         <div id="exSentence" class="collapse">
 
-                <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+                <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                 {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -4788,13 +4794,13 @@
             {% if annotated_sentences %}
             <div class="table-container">
 
-            <table class='table table-condensed' style="width:100%;">
+            <table class='table table-sm table-condensed' style="width:100%;">
                 <tr style="display:flex; flex-wrap:wrap;">
                     {% for annotated_sentence in annotated_sentences %}
                         {% if annotated_sentence.get_video_path %}
-                            <td style="flex: 0 0 30%;">
-                                <span class='edit_only_annotated_sentences sense-icon glyphicon glyphicon-trash sense_delete pull-right' style="color:red;"
-                                      data-toggle='modal' data-target='#delete_annotated_sentence_modal_{{annotated_sentence.id}}'></span>
+                            <td class="td td-light" style="flex: 0 0 30%;">
+                                <span class='edit_only_annotated_sentences sense-icon bi bi-trash sense_delete float-end' style="color:red;"
+                                      data-bs-toggle='modal' data-bs-target='#delete_annotated_sentence_modal_{{annotated_sentence.id}}'></span>
                                 <div class="modal fade" id="delete_annotated_sentence_modal_{{annotated_sentence.id}}" role="dialog" aria-labelledby="#modalTitleDeleteAnnotatedSentence" aria-hidden="true">
                                     <div class="modal-dialog modal-sm left-modal">
                                         <div class="modal-content">
@@ -4819,7 +4825,7 @@
 
                                 <div class="edit_only_annotated_sentences">
                                     <a href="{% url 'dictionary:edit_annotated_sentence' glossid=gloss.id annotatedsentenceid=annotated_sentence.id %}">
-                                        <span class="sense-icon glyphicon glyphicon-edit pull-right" style="color:red;" ></span></a>
+                                        <span class="sense-icon bi bi-pencil float-end" style="color:red;" ></span></a>
                                 </div>
 
                                 <video id="myVideo_{{forloop.counter}}" controls>
@@ -4901,18 +4907,18 @@
     </div>
 
      <!-- Other media -->
-    <div class="panel panel-default panel-light">
-        <div class='panel-heading panel-light' data-toggle='collapse'
-             data-target='#othermedia'>{% trans "Other Media" %}
+    <div class="card panel panel-default panel-light">
+        <div class='card-header panel-heading panel-light' data-bs-toggle='collapse'
+             data-bs-target='#othermedia'>{% trans "Other Media" %}
                     {% if other_media %}
-                    <div class="pull-right">
+                    <div class="float-end">
                     <span><img src='{{STATIC_URL}}images/camera.png'
                                style="width:15px; height:15px; margin: 0px;"></span>
                     </div>
                     {% endif %}
         </div>
         <div id='othermedia' class='collapse'>
-            <div class='pull-right' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
+            <div class='float-end' style="margin-right:15px;margin-top:20px;margin-bottom:20px;">
                 {% if perms.dictionary.change_gloss %}
                  <div>
                     {% csrf_token %}
@@ -4928,22 +4934,22 @@
            {% if other_media %}
            <div class="table-container">
 
-           <table class='table table-condensed'>
+           <table class='table table-sm table-condensed'>
               <tr>
-                  <th class="edit_only_othermedia" style='width:2em'></th>
-                  <th class="read_only_othermedia" style='width:6em'>{% trans "Image/Video" %}</th>
-                  <th class="read_only_othermedia" style='width:6em'>{% trans "File Type" %}</th>
-                  <th style='width:20em'>{% trans "Type" %}</th>
-                  <th style='width:12em'>{% trans "Alternative Gloss" %}</th>
-                  <th style='width:20em'>{% trans "Description" %}</th>
+                  <th class="edit_only_othermedia th th-light" style='width:2em'></th>
+                  <th class="read_only_othermedia th th-light" style='width:6em'>{% trans "Image/Video" %}</th>
+                  <th class="read_only_othermedia th th-light" style='width:6em'>{% trans "File Type" %}</th>
+                  <th class="th th-light" style='width:20em'>{% trans "Type" %}</th>
+                  <th class="th th-light" style='width:12em'>{% trans "Alternative Gloss" %}</th>
+                  <th class="th th-light" style='width:20em'>{% trans "Description" %}</th>
               </tr>
 
                {% for media_okay,pk,path,file_type,type,alternative_gloss,description,file_name in other_media %}
                {% with other_media_forms|get_item:pk as othermedia_form %}
                <tr>
-                     <td class="edit_only_othermedia">
+                     <td class="edit_only_othermedia td td-light">
                         {% if "change_dataset" in dataset_perms %}
-                        <span class='glyphicon glyphicon-trash other-video-delete' data-toggle='modal' data-target='#delete_other_media_{{pk}}'></span>
+                        <span class='bi bi-trash other-video-delete' data-bs-toggle='modal' data-bs-target='#delete_other_media_{{pk}}'></span>
 
                          <div class="modal fade" id="delete_other_media_{{pk}}" role="dialog" aria-labelledby="#modalTitleMedia" aria-hidden="true">
                              <div class="modal-dialog modal-sm">
@@ -4998,7 +5004,7 @@
                     </td>
                     {% endwith %}
                     {% with othermedia_form.fields|get_item:'alternative_gloss' as alternative_gloss_field %}
-                    <td class="editform-othermedia" style="width:auto;">
+                    <td class="editform-othermedia td td-light" style="width:auto;">
                         <div>
                         <input class='form-control form-control-light' type="text" name="alternative_gloss"
                                value="{{alternative_gloss_field.initial}}"
@@ -5007,14 +5013,14 @@
                     </td>
                     {% endwith %}
                     {% with othermedia_form.fields|get_item:'description' as description_field %}
-                     <td class="editform-othermedia" id="othermedia-description_{{pk}}_textarea" style="height:80px;">
+                     <td class="editform-othermedia td td-light" id="othermedia-description_{{pk}}_textarea" style="height:80px;">
                          <div>
                          <textarea class='form-control form-control-light' name="description" cols="60" rows="2"
                                    id="othermedia-description_{{pk}}" data-category="othermedia">{{description_field.initial}}</textarea>
                          </div>
                      </td>
                      {% endwith %}
-                     <td class="edit_only_othermedia" style='width:2em;'>
+                     <td class="edit_only_othermedia td td-light" style='width:2em;'>
                         <button class="quick-save quick-save-row"
                                 data-url-template="/dictionary/update/update_gloss_othermedia/{{gloss.id}}/{{pk}}/"
                                 data-fields='[
@@ -5022,7 +5028,7 @@
                                     {"key":"other-media-alternative-gloss_{{pk}}","selector":"#othermedia-alternative-gloss_{{pk}}_text"},
                                     {"key":"other-media-description_{{pk}}","selector":"#othermedia-description_{{pk}}"}
                                 ]' type="button" data-panel="othermedia">
-                            <span class="glyphicon glyphicon-check"></span>
+                            <span class="bi bi-check"></span>
                         </button>
                      </td>
                     </tr>
@@ -5041,32 +5047,32 @@
 
                 <fieldset>
                 {% csrf_token %}
-                 <table class='table table-condensed' style="width:800px;">
+                 <table class='table table-sm table-condensed' style="width:800px;">
                     <tr>
-                        <th style="width:240px;">{% trans "File" %}</th>
+                        <th class="th th-light" style="width:240px;">{% trans "File" %}</th>
                         <td class="td td-light">
                              <input type='file' name="file" class='form-control form-control-light'
                                     id="{{othermediaform.file.id_for_label}}" required="">
                         </td>
                     </tr>
                     <tr>
-                        <th style="width:240px;">{% trans "Type" %}</th>
+                        <th class="th th-light" style="width:240px;">{% trans "Type" %}</th>
                         <td class="td td-light">{{othermediaform.type}}</td>
                     </tr>
                     <tr>
-                        <th style="width:240px;">{% trans "Alternative Gloss" %}</th>
+                        <th class="th th-light" style="width:240px;">{% trans "Alternative Gloss" %}</th>
                         <td class="td td-light">
                              <input class='form-control form-control-light' style='width:12em'
                                     placeholder='{% trans "Alternative Gloss" %}' name='alternative_gloss' type='text'>
                         </td>
                     </tr>
                     <tr>
-                        <th style="width:240px;">{% trans "Description" %}</th>
+                        <th class="th th-light" style="width:240px;">{% trans "Description" %}</th>
                         <td class="td td-light" style='width:20em'>{{othermediaform.description}}</td>
                     </tr>
                     <tr>
-                        <th style="width:240px;"></th>
-                        <td><input class='btn btn-primary' type='submit' value='{% trans "Save" %}'></td>
+                        <th class="th th-light" style="width:240px;"></th>
+                        <td class="td td-light"><input class='btn btn-primary' type='submit' value='{% trans "Save" %}'></td>
                     </tr>
                  </table>
             </fieldset>

@@ -1,11 +1,11 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load tagging_tags %}
 {% load wrong_sign %}
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Signbank: Add New Sign{% endblocktrans %}
 {% endblock %}
 
@@ -122,7 +122,7 @@ input[type="text"]:focus {
          {% csrf_token %}
          <table class='table table-condensed-light' style='width: 1200px;'>
              <tr>
-                 <th style='width:300px;'><label for='id_dataset'>Dataset</label></th>
+                 <th class="th th-light" style='width:300px;'><label for='id_dataset'>Dataset</label></th>
                  <td class='td td-light'><select id="id_dataset" name="dataset" required="">
                          {% for s_dataset in selected_datasets %}
                          {% get_obj_perms request.user for s_dataset as "dataset_perms" %}
@@ -140,7 +140,7 @@ input[type="text"]:focus {
              </tr>
              {% for dataset_lang in dataset_languages %}
              <tr>
-                 <th id="add_gloss_dataset_header_{{dataset_lang.language_code_2char}}">
+                 <th class="th th-light" id="add_gloss_dataset_header_{{dataset_lang.language_code_2char}}">
                      <label for="glosscreate_{{dataset_lang.language_code_2char}}">{% trans "Annotation ID Gloss" %} ({{dataset_lang.name}})</label>
                  </th>
                  <td id="add_gloss_dataset_value_{{dataset_lang.language_code_2char}}" class='td td-light'>
@@ -152,7 +152,7 @@ input[type="text"]:focus {
              </tr>
              {% endfor %}
              <tr>
-                 <th><label for='id_idgloss'>{% trans "Lemma ID Gloss" %}</label></th>
+                 <th class="th th-light"><label for='id_idgloss'>{% trans "Lemma ID Gloss" %}</label></th>
                  <td class='td td-light'>
                          <div id="lemma_select">
                              <div><label>{% trans "Select Existing Lemma" %}</label>&nbsp;
@@ -199,7 +199,7 @@ input[type="text"]:focus {
              {% if 'senses' in OBLIGATORY_FIELDS %}
              {% for dataset_lang in dataset_languages %}
              <tr>
-                 <th id="senses_header_{{dataset_lang.language_code_2char}}">
+                 <th class="th th-light" id="senses_header_{{dataset_lang.language_code_2char}}">
                      <label for="sense_{{dataset_lang.language_code_2char}}">{% trans "Senses" %} ({{dataset_lang.name}})</label>
                  </th>
                  <td id="senses_value_{{dataset_lang.language_code_2char}}" class='td td-light'>
@@ -214,7 +214,7 @@ input[type="text"]:focus {
             {% if 'videofile' in OBLIGATORY_FIELDS %}
             <tr>
              {% csrf_token %}
-             <th>{% trans "Upload New Video" %}</th>
+             <th class="th th-light">{% trans "Upload New Video" %}</th>
                 <td style="width:400px;">
                 <div class='editform'>
                     <fieldset>
@@ -244,7 +244,7 @@ input[type="text"]:focus {
              {% if 'handedness' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'handedness' as handedness_field %}
-                 <th><label for="handedness">{{handedness_field.label}}</label></th>
+                 <th class="th th-light"><label for="handedness">{{handedness_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="handedness" id="handedness">
                         {% for value, text in handedness_field.choices %}
@@ -257,7 +257,7 @@ input[type="text"]:focus {
              {% if 'domhndsh' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'domhndsh' as domhndsh_field %}
-                 <th><label for="domhndsh">{{domhndsh_field.label}}</label></th>
+                 <th class="th th-light"><label for="domhndsh">{{domhndsh_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="domhndsh" id="domhndsh">
                         {% for value, text in domhndsh_field.choices %}
@@ -270,7 +270,7 @@ input[type="text"]:focus {
              {% if 'domhndsh_letter' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'domhndsh_letter' as domhndsh_letter_field %}
-                 <th><label for="domhndsh_letter">{{domhndsh_letter_field.label}}</label></th>
+                 <th class="th th-light"><label for="domhndsh_letter">{{domhndsh_letter_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="domhndsh_letter" id="domhndsh_letter">
                         {% for value, text in domhndsh_letter_field.choices %}
@@ -283,7 +283,7 @@ input[type="text"]:focus {
              {% if 'domhndsh_number' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'domhndsh_number' as domhndsh_number_field %}
-                 <th><label for="domhndsh_number">{{domhndsh_number_field.label}}</label></th>
+                 <th class="th th-light"><label for="domhndsh_number">{{domhndsh_number_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="domhndsh_number" id="domhndsh_number">
                         {% for value, text in domhndsh_number_field.choices %}
@@ -296,7 +296,7 @@ input[type="text"]:focus {
              {% if 'subhndsh' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'subhndsh' as subhndsh_field %}
-                 <th><label for="subhndsh">{{subhndsh_field.label}}</label></th>
+                 <th class="th th-light"><label for="subhndsh">{{subhndsh_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="subhndsh" id="subhndsh">
                         {% for value, text in subhndsh_field.choices %}
@@ -309,7 +309,7 @@ input[type="text"]:focus {
              {% if 'subhndsh_letter' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'subhndsh_letter' as subhndsh_letter_field %}
-                 <th><label for="subhndsh_letter">{{subhndsh_letter_field.label}}</label></th>
+                 <th class="th th-light"><label for="subhndsh_letter">{{subhndsh_letter_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="subhndsh_letter" id="subhndsh_letter">
                         {% for value, text in subhndsh_letter_field.choices %}
@@ -322,7 +322,7 @@ input[type="text"]:focus {
              {% if 'subhndsh_number' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'subhndsh_number' as subhndsh_number_field %}
-                 <th><label for="subhndsh_number">{{subhndsh_number_field.label}}</label></th>
+                 <th class="th th-light"><label for="subhndsh_number">{{subhndsh_number_field.label}}</label></th>
                  <td class='td td-light'>
                     <select name="subhndsh_number" id="subhndsh_number">
                         {% for value, text in subhndsh_number_field.choices %}
@@ -335,7 +335,7 @@ input[type="text"]:focus {
              {% if 'release_information' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'release_information' as release_information_field %}
-                 <th><label for="release_information">{{release_information_field.label}}</label></th>
+                 <th class="th th-light"><label for="release_information">{{release_information_field.label}}</label></th>
                  <td class='td td-light'><input style="width:100%" name="release_information" id="release_information"
                                                 value="{{release_information_field.value}}" maxlength="128" type="text"/></td>
                  {% endwith %}
@@ -344,7 +344,7 @@ input[type="text"]:focus {
              {% if 'dialect' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'dialect' as dialect_field %}
-                 <th><label for="id_dialect">{{dialect_field.label}}</label></th>
+                 <th class="th th-light"><label for="id_dialect">{{dialect_field.label}}</label></th>
                  <td class='td td-light'>{{add_gloss_form.dialect}}</td>
                  {% endwith %}
              </tr>
@@ -352,7 +352,7 @@ input[type="text"]:focus {
              {% if 'semField' in OBLIGATORY_FIELDS %}
              <tr>
                  {% with add_gloss_form.fields|get_item:'semField' as semField_field %}
-                 <th><label for="id_semField">{{semField_field.label}}</label></th>
+                 <th class="th th-light"><label for="id_semField">{{semField_field.label}}</label></th>
                  <td class='td td-light checkbox-inline'>
                      <div style="column-count:3;column-width:200px;">
                      {{add_gloss_form.semField}}

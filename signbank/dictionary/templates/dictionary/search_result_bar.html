@@ -8,7 +8,7 @@
         for (var key in json_data) {
             if (json_data.hasOwnProperty(key)) {
                 var a = document.createElement("a");
-                a.setAttribute("class", "search_result");
+                a.setAttribute("class", "search_result text-decoration-none");
                 a.style["float"] = "none";
                 var type_of_data = json_data[key].href_type;
                 if (type_of_data == 'annotatedsentence' && search_type == 'sign') {
@@ -48,14 +48,14 @@
                 $('#searchresults').scrollLeft(leftOffset);
             }
             var signinfo = $('#signinfo');
-            signinfo.offset({top: ($('#signbank-bar').height() + scrollPanel.height() + 10)});
+            signinfo.offset({top: ($('#signbank-bar').height() + scrollPanel.height() + 20)});
         } else {
             // results=inline is empty but we still need space to be added
             var scrollPanel = $('#searchresults');
             var signinfo = $('#signinfo');
-            signinfo.offset({top: ($('#signbank-bar').height() + scrollPanel.height() + 10)});
+            signinfo.offset({top: ($('#signbank-bar').height() + scrollPanel.height() + 20)});
         };
     });
 
-	$('#searchresults').css({'padding-top': 10});
-	$('#definitionblock').css({'padding-top': Math.round($('#searchresults').height() + $('#signinfo').height() + 10)});
+	$('#searchresults').css({'padding-top': 20});
+	$('#definitionblock').css({'padding-top': Math.round($('#searchresults').height() + $('#signinfo').height() + 20)});

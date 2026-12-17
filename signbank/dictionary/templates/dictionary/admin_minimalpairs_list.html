@@ -1,11 +1,11 @@
-{% extends "baselayout.html" %}
+{% extends "baselayout_bootstrap5.html" %}
 {% load i18n %}
 {% load stylesheet %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load guardian_tags %}
 {% load annotation_idgloss_translation %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Signbank: Minimal Pairs list{% endblocktrans %}
 {% endblock %}
 
@@ -242,22 +242,22 @@ function do_export_csv(e1) {
 <h3>{% trans "Minimal Pairs" %}</h3>
 <div id='searchform_outer' class='well well-light'>
 <form name='adminsearch' class="search-form search-form-light" id='adminsearch' method='get' action='{{PREFIX_URL}}/analysis/minimalpairs/'>
-<div class="panel panel-default panel-light">
-    <div class="panel-heading panel-light" data-toggle="collapse" data-target="#query-area">{% trans "Construct Filter" %}
+<div class="card panel panel-default panel-light">
+    <div class="card-header panel panel-heading panel-light" data-bs-toggle="collapse" data-bs-target="#query-area">{% trans "Construct Filter" %}
     </div>
         <div id='query-area' class='collapse {% if request.GET|length == 0 and not show_all %} in {% endif %}'>
         <div id='searchformwell' class='well well-light search-results-collapsable'>
 
         <div class="hidden">
-            <input name='sortOrder' class='form-control' value='' >
-            <input name='search_type' class='form-control' value='filter'>
+            <input type='hidden' name='sortOrder' class='form-control' value='' >
+            <input type='hidden' name='search_type' class='form-control' value='filter'>
         </div>
 
-        <div class="panel panel-default panel-light">
-              <div class="panel-heading panel-light" data-toggle="collapse" data-target="#ann_search">{% trans "Filter Focus Gloss by Annotation" %}
+        <div class="card panel panel-default panel-light">
+              <div class="card-header panel-heading panel-light" data-bs-toggle="collapse" data-bs-target="#ann_search">{% trans "Filter Focus Gloss by Annotation" %}
                 {% if USE_REGULAR_EXPRESSIONS %}
                 <span class="hasTooltip">
-                <span id="tooltip" class="glyphicon glyphicon-question-sign" aria-hidden="true" data-toggle="tooltip" data-placement="bottom" data-html="true"
+                <span id="tooltip" class="bi bi-question-circle-fill" aria-hidden="true" data-toggle="tooltip" data-placement="bottom" data-html="true"
                   title=""></span>
 				{% include "tooltip.html" with include_tags=True %}
                 </span>
@@ -301,12 +301,12 @@ function do_export_csv(e1) {
         </table>
         </div>
         </div>
-        <div  class="panel panel-default panel-light">
-          <div class="panel-heading panel-light" data-toggle="collapse" data-target="#phon_search">{% trans "Filter Focus Gloss by Phonology" %}</div>
+        <div  class="card panel panel-default panel-light">
+          <div class="card-header panel-heading panel-light" data-bs-toggle="collapse" data-bs-target="#phon_search">{% trans "Filter Focus Gloss by Phonology" %}</div>
           <div id='phon_search' class='collapse'>
           <table class='table table-condensed' id="phonologyfields">
             <tr>
-              <td>
+              <td class='td td-light'>
                 <table class='table table-condensed'>
                     {% for fieldname,field,label in input_names_fields_and_labels.phonology %}
                         <tr>
@@ -321,14 +321,14 @@ function do_export_csv(e1) {
           </div>
         </div>
 
-        <div  class="panel panel-default panel-light">
-          <div class="panel-heading panel-light" data-toggle="collapse" data-target="#sem_search">{% trans "Filter Focus Gloss by Semantics" %}</div>
+        <div  class="card panel panel-default panel-light">
+          <div class="card-header panel-heading panel-light" data-bs-toggle="collapse" data-bs-target="#sem_search">{% trans "Filter Focus Gloss by Semantics" %}</div>
 
           <div id='sem_search' class='collapse'>
           <table class='table table-condensed'>
             <tr>
-              <td>
-                <table class='table table-condensed' id="semanticsfields">
+              <td class="td td-light">
+                <table class='table table-sm table-condensed' id="semanticsfields">
                     {% for fieldname,field,label in input_names_fields_and_labels.semantics %}
 
                         <tr><td class='td td-light' style='width:10em;' align='right'><label for='id_{{fieldname}}'>{{label}}</label></td>
@@ -392,15 +392,15 @@ function do_export_csv(e1) {
 <table class='table table-condensed' id = 'minimalpairs_table'>
     <thead>
       <tr>
-            {% if SHOW_DATASET_INTERFACE_OPTIONS %}<th>{% trans "Dataset" %}</th>{% endif %}
-            <th>{% trans "Focus Gloss" %}</th>
-            <th>{% trans "Minimal Pair Gloss" %}</th>
-            <th style="width:auto;">{% trans "Field Name" %}</th>
-            <th>{% trans "Source Sign Value" %}</th>
-            <th>{% trans "Contrasting Sign Value" %}</th>
+            {% if SHOW_DATASET_INTERFACE_OPTIONS %}<th class="th th-light">{% trans "Dataset" %}</th>{% endif %}
+            <th class="th th-light">{% trans "Focus Gloss" %}</th>
+            <th class="th th-light">{% trans "Minimal Pair Gloss" %}</th>
+            <th class="th th-light" style="width:auto;">{% trans "Field Name" %}</th>
+            <th class="th th-light">{% trans "Source Sign Value" %}</th>
+            <th class="th th-light">{% trans "Contrasting Sign Value" %}</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody class="tbody tbody-light">
     {% for gloss in object_list %}
     <tr id = "focusgloss_{{gloss.id}}">
         </tr>

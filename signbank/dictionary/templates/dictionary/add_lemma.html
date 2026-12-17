@@ -1,9 +1,9 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load guardian_tags %}
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Signbank: Create New Lemma{% endblocktrans %}
 {% endblock %}
 
@@ -54,7 +54,7 @@
          {% csrf_token %}
          <table class='table table-condensed-light' style='width: 1200px;'>
              <tr>
-                 <th><label for='dataset'>Dataset</label></th>
+                 <th class="th th-light"><label for='dataset'>Dataset</label></th>
                  <td class='td td-light'><select id="id_dataset" name="dataset" required="">
                          {% for s_dataset in selected_datasets %}
                          {% get_obj_perms request.user for s_dataset as "dataset_perms" %}
@@ -72,10 +72,10 @@
              </tr>
              {% for dataset_lang in dataset_languages %}
              <tr>
-                 <th id="add_lemma_dataset_header_{{ dataset_lang.language_code_2char }}">
+                 <th class="th th-light" id="add_lemma_dataset_header_{{ dataset_lang.language_code_2char }}">
                      <label for="id_lemma_idgloss_{{dataset_lang.language_code_2char}}">{% trans "Lemma ID Gloss" %} ({{ dataset_lang.name }})</label>
                  </th>
-                 <td id="add_lemma_dataset_value_{{ dataset_lang.language_code_2char }}">
+                 <td class="td td-light" id="add_lemma_dataset_value_{{ dataset_lang.language_code_2char }}">
                      <input id="{{ lemma_create_field_prefix }}{{ dataset_lang.language_code_2char }}"
                             name="{{ lemma_create_field_prefix }}{{ dataset_lang.language_code_2char }}" required=""
                             maxlength="80" size="50" type="text">

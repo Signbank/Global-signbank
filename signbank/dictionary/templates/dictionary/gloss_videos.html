@@ -1,10 +1,10 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Videos for {{ gloss }}{% endblocktrans %}
 {% endblock %}
 
@@ -83,9 +83,11 @@ $('.quick_preview').click(function(e)
 <div id="signinfo" class='navbar navbar-collapse' style="border:0;">
     <div id="view_tabs" style="margin-right:15px;margin-top:10px;z-index:500;" class='view-tabs view-tabs-light'>
     <ul class='nav nav-tabs nav-tabs-light'>
+        {% if gloss.lemma.dataset.is_public and gloss.inWeb %}
         <li class="nav-item">
             <a class='nav-link' href="{{PREFIX_URL}}/dictionary/gloss/{{gloss.id}}.html">{% trans "Public View" %}</a>
         </li>
+        {% endif %}
         <li class="nav-item">
             <a class='nav-link' href="{{PREFIX_URL}}/dictionary/gloss/{{gloss.id}}">{% trans "Details" %}</a>
         </li>
@@ -136,22 +138,22 @@ $('.quick_preview').click(function(e)
         </div>
     </div>
 </div>
-    <div class='panel panel-group panel-default panel-light' id="definition"
+    <div class='card panel panel-group panel-default panel-light' id="definition"
          style="width:auto; z-index: 0;opacity:.99; position: relative;background-color:inherit;">
             {% if gloss_variations %}
-            <div class="panel panel-default panel-default-light">
-            <div class="panel-heading" data-toggle="collapse" data-target="#phonological_variations">{% trans "Phonological Variations" %}</div>
-            <div class="panel-body collapse" id="phonological_variations">
+            <div class="card panel panel-default panel-default-light">
+            <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#phonological_variations">{% trans "Phonological Variations" %}</div>
+            <div class="card-body panel-body collapse" id="phonological_variations">
                 <table class='table table-condensed table-condensed-light' style="margin-right:5px;margin-top:10px;margin-bottom:10px;">
                     <tr>
-                        <td>#1</td>
-                        <td>{{gloss.get_video_url}}</td>
+                        <td class="td td-light">#1</td>
+                        <td class="td td-light">{{gloss.get_video_url}}</td>
                     </tr>
                     {% for gloss_variation in gloss_variations %}
                         {% if gloss_variation.has_video %}
                         <tr>
-                            <td>#{{gloss_variation.variation}}</td>
-                            <td>{{gloss_variation.get_video_url}}</td>
+                            <td class="td td-light">#{{gloss_variation.variation}}</td>
+                            <td class="td td-light">{{gloss_variation.get_video_url}}</td>
                         </tr>
                         {% endif %}
                     {% endfor %}
@@ -163,20 +165,20 @@ $('.quick_preview').click(function(e)
 
         {% if gloss.has_sense_with_examplesentence_with_video %}
         <!-- Example Sentences -->
-        <div class="panel panel-default panel-default-light">
+        <div class="card panel panel-default panel-default-light">
             <!-- Only show if any example sentence videos exist -->
                 {% if senses %}
-                <div class="panel-heading" data-toggle="collapse" data-target="#sentences">{% trans "Example Sentences" %}</div>
-                <div class="panel-body collapse" id="sentences">
+                <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#sentences">{% trans "Example Sentences" %}</div>
+                <div class="card-body panel-body collapse" id="sentences">
                 <table class='table table-condensed table-condensed-light'>
                     {% for sense in senses %}
                         <!-- Only show if the sense has any example sentences with videos -->
                         {% if sense.has_examplesentence_with_video %}
                             <tr>
-                                <th style="width:10px">
+                                <th class="th th-light" style="width:10px">
                                     {{ forloop.counter }}. <br>
                                 </th>
-                                <td style="width:20%">
+                                <td class="td td-light" style="width:20%">
                                     {% if sense.get_sense_translations_dict_without %}
                                         {% for key, value in sense.get_sense_translations_dict_without.items %}
                                             {{key}}: {{ value }}
@@ -184,12 +186,12 @@ $('.quick_preview').click(function(e)
                                         {% endfor %}
                                     {% endif %}<br><br>
                                 </td>
-                                <td style="width:80%">
+                                <td class="td td-light" style="width:80%">
                                     <table class='table table-condensed'>
                                         {% for examplesentence in sense.exampleSentences.all %}
                                             {% if examplesentence.has_video %}
                                             <tr>
-                                                <td style="width:50%">
+                                                <td class="td td-light" style="width:50%">
                                                     {% if examplesentence.sentenceType %}
                                                     <i>{{ examplesentence.sentenceType.name }}</i>
                                                     {% else %}
@@ -205,7 +207,7 @@ $('.quick_preview').click(function(e)
                                                     {% endfor %}<br><br>
 
                                                 </td>
-                                                <td style="width:50%">
+                                                <td class="td td-light" style="width:50%">
                                                     <div id="player">
                                                         <video id='videoplayer' src="{{protected_media_url}}{{examplesentence.get_video_path}}" style="width:100%; min-width:300px; max-width:700px;" controls muted></video>
                                                     </div>
@@ -226,19 +228,19 @@ $('.quick_preview').click(function(e)
         {% endif %}
         <!-- Other media -->
             {% if other_media %}
-            <div class="panel panel-default panel-default-light">
+            <div class="card panel panel-default panel-default-light">
 
-            <div class="panel-heading" data-toggle="collapse" data-target="#other_media">{% trans "Other Media" %}</div>
-            <div class="panel-body collapse" id="other_media">
+            <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#other_media">{% trans "Other Media" %}</div>
+            <div class="card-body panel-body collapse" id="other_media">
             <table class='table table-condensed table-condensed-light'>
                 {% for media_okay,pk,path,file_type,type,alternative_gloss,file_name in other_media %}
                     {% if media_okay %}
                     <tr>
-                    <td><a download="{{ file_name }}"
+                    <td class="td td-light"><a download="{{ file_name }}"
                            href="{{ PREFIX_URL }}{{protected_media_url}}{{ path }}">{{path}}</a>
                     </td>
                     {% if file_type == 'video/mp4' %}
-                    <td style="width:auto;" colspan="2">
+                    <td class="td td-light" style="width:auto;" colspan="2">
                         <div id="player_{{pk}}" style="width:auto;">
                             <video id='videoplayer_{{pk}}' width="450" controls autoplay muted>
                                 <source src="{{ PREFIX_URL }}{{protected_media_url}}{{ path }}" type="video/mp4">
@@ -246,14 +248,14 @@ $('.quick_preview').click(function(e)
                         </div>
                     </td>
                     {% elif file_type == 'image/png' or file_type == 'image/jpeg' %}
-                        <td style="width:auto;" colspan="2">
+                        <td class="td td-light" style="width:auto;" colspan="2">
                             <img src="{{ PREFIX_URL }}{{protected_media_url}}{{ path }}" style="height:259px;width:auto;">
                         </td>
                     {% endif %}
                     </tr>
                     {% else %}
                     <tr>
-                        <td>{{path}}</td><td>{% trans "NOT FOUND" %}</td>
+                        <td class="td td-light">{{path}}</td><td class="td td-light">{% trans "NOT FOUND" %}</td>
                     </tr>
                     {% endif %}
                 {% endfor %}
@@ -264,21 +266,21 @@ $('.quick_preview').click(function(e)
 
     {% if perms.dictionary.change_gloss %}
     <div id="video_storage" class='panel-group'>
-    <div class="panel panel-default panel-light panel-toggles">
-    <div class='panel-heading panel-light' data-toggle='collapse' data-parent="#video_storage"
-         data-target='#toggle_video_storage'>{% trans "VIDEO STORAGE" %}
+    <div class="card panel panel-default panel-light panel-toggles">
+    <div class='card-header panel-heading panel-light' data-bs-toggle='collapse' data-bs-parent="#video_storage"
+         data-bs-target='#toggle_video_storage'>{% trans "VIDEO STORAGE" %}
     </div>
     <div id='toggle_video_storage' class="panel-collapse collapse" style="margin-top:10px;">
 
     {% if perspective_videos and perms.dictionary.change_gloss %}
-    <div class="panel panel-default panel-default-light">
+    <div class="card panel panel-default panel-default-light">
 
-    <div class="panel-heading" data-toggle="collapse" data-target="#perspective_videos">{% trans "Perspective Videos" %} ({{perspective_videos|length}})</div>
-    <div class="panel-body collapse" id="perspective_videos">
-    <table class='table table-condensed table-condensed-light' style="width:100%;">
-    <tr><th>{% trans "Object Id" %}</th><th>{% trans "Version" %}</th><th>{% trans "Relative Path" %}</th><th>{% trans "Checksum" %}</th></tr>
+    <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#perspective_videos">{% trans "Perspective Videos" %} ({{perspective_videos|length}})</div>
+    <div class="card-body panel-body collapse" id="perspective_videos">
+    <table class='table table-sm table-condensed table-condensed-light' style="width:100%;">
+    <tr><th class="th th-light">{% trans "Object Id" %}</th><th class="th th-light">{% trans "Version" %}</th><th class="th th-light">{% trans "Relative Path" %}</th><th class="th th-light">{% trans "Checksum" %}</th></tr>
     {% for object_id, version, relative_path, checksum in perspective_videos %}
-    <tr><td>{{object_id}}</td><td>{{version}}</td><td>{{relative_path}}</td><td>{{checksum|default:"NOT FOUND"}}</td></tr>
+    <tr><td class="td td-light">{{object_id}}</td><td class="td td-light">{{version}}</td><td class="td td-light">{{relative_path}}</td><td class="td td-light">{{checksum|default:"NOT FOUND"}}</td></tr>
     {% endfor %}
     </table>
     </div>
@@ -286,14 +288,14 @@ $('.quick_preview').click(function(e)
     {% endif %}
 
     {% if nme_videos and perms.dictionary.change_gloss %}
-    <div class="panel panel-default panel-default-light">
+    <div class="card panel panel-default panel-default-light">
 
-    <div class="panel-heading" data-toggle="collapse" data-target="#nme_videos">{% trans "Videos with Non-manual Elements" %} ({{nme_videos|length}})</div>
-    <div class="panel-body collapse" id="nme_videos">
-    <table class='table table-condensed table-condensed-light' style="width:100%;">
-    <tr><th>{% translate "Object Id" %}</th><th>{% translate "Version" %}</th><th>{% translate "Relative Path" %}</th><th>{% trans "Checksum" %}</th></tr>
+    <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#nme_videos">{% trans "Videos with Non-manual Elements" %} ({{nme_videos|length}})</div>
+    <div class="card-body panel-body collapse" id="nme_videos">
+    <table class='table table-sm table-condensed table-condensed-light' style="width:100%;">
+    <tr><th class="th th-light">{% translate "Object Id" %}</th><th class="th th-light">{% translate "Version" %}</th><th class="th th-light">{% translate "Relative Path" %}</th><th class="th th-light">{% trans "Checksum" %}</th></tr>
     {% for object_id, version, relative_path, checksum in nme_videos %}
-    <tr><td>{{object_id}}</td><td>{{version}}</td><td>{{relative_path}}</td><td>{{checksum|default:"NOT FOUND"}}</td></tr>
+    <tr><td class="td td-light">{{object_id}}</td><td class="td td-light">{{version}}</td><td class="td td-light">{{relative_path}}</td><td class="td td-light">{{checksum|default:"NOT FOUND"}}</td></tr>
     {% endfor %}
     </table>
     </div>
@@ -301,15 +303,15 @@ $('.quick_preview').click(function(e)
     {% endif %}
 
     {% if dangling_video_files and perms.dictionary.change_gloss %}
-    <div class="panel panel-default panel-default-light">
+    <div class="card panel panel-default panel-default-light">
 
-    <div class="panel-heading" data-toggle="collapse" data-target="#dangling_video_files">{% trans "Video Files Without Objects" %} ({{dangling_video_files|length}})</div>
-    <div class="panel-body collapse" id="dangling_video_files">
+    <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#dangling_video_files">{% trans "Video Files Without Objects" %} ({{dangling_video_files|length}})</div>
+    <div class="card-body panel-body collapse" id="dangling_video_files">
     <table class='table table-condensed table-condensed-light' style="width:100%;">
-    <tr><th>{% translate "Object Id" %}</th><th>{% translate "Relative Path" %}</th></tr>
+    <tr><th class="th th-light">{% translate "Object Id" %}</th><th class="th th-light">{% translate "Relative Path" %}</th></tr>
     {% for relative_path, file_name in dangling_video_files %}
-    <tr><td>NONE</td><td>{{relative_path}}</td>
-        <td><a download="{{file_name}}"
+    <tr><td class="td td-light">NONE</td><td class="td td-light">{{relative_path}}</td>
+        <td class="td td-light"><a download="{{file_name}}"
                href="{{PREFIX_URL}}{{protected_media_url}}{{relative_path}}">{{file_name}}</a>
         </td></tr>
     {% endfor %}
@@ -319,14 +321,14 @@ $('.quick_preview').click(function(e)
     {% endif %}
 
     {% if primary_videos and perms.dictionary.change_gloss %}
-    <div class="panel panel-default panel-default-light">
+    <div class="card panel panel-default panel-default-light">
 
-    <div class="panel-heading" data-toggle="collapse" data-target="#primary_videos">{% trans "Primary Video Files" %} ({{primary_videos|length}})</div>
-    <div class="panel-body collapse" id="primary_videos">
-    <table class='table table-condensed table-condensed-light' style="width:100%;">
-    <tr><th>{% trans "Object Id" %}</th><th>{% trans "Version" %}</th><th>{% trans "Relative Path" %}</th><th>{% trans "Checksum" %}</th></tr>
+    <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#primary_videos">{% trans "Primary Video Files" %} ({{primary_videos|length}})</div>
+    <div class="card-body panel-body collapse" id="primary_videos">
+    <table class='table table-sm table-condensed table-condensed-light' style="width:100%;">
+    <tr><th class="th th-light">{% trans "Object Id" %}</th><th class="th th-light">{% trans "Version" %}</th><th class="th th-light">{% trans "Relative Path" %}</th><th class="th th-light">{% trans "Checksum" %}</th></tr>
     {% for object_id, version, relative_path, checksum in primary_videos %}
-    <tr><td>{{object_id}}</td><td>{{version}}</td><td>{{relative_path}}</td><td>{{checksum|default:"NOT FOUND"}}</td></tr>
+    <tr><td class="td td-light">{{object_id}}</td><td class="td td-light">{{version}}</td><td class="td td-light">{{relative_path}}</td><td class="td td-light">{{checksum|default:"NOT FOUND"}}</td></tr>
     {% endfor %}
     </table>
     </div>
@@ -334,17 +336,17 @@ $('.quick_preview').click(function(e)
     {% endif %}
 
     {% if backup_videos and perms.dictionary.change_gloss %}
-    <div class="panel panel-default panel-default-light">
+    <div class="card panel panel-default panel-default-light">
 
-    <div class="panel-heading" data-toggle="collapse" data-target="#backup_videos">{% trans "Backup Video Files" %} ({{backup_videos|length}})</div>
-    <div class="panel-body collapse" id="backup_videos">
+    <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#backup_videos">{% trans "Backup Video Files" %} ({{backup_videos|length}})</div>
+    <div class="card-body panel-body collapse" id="backup_videos">
          {% if perms.dictionary.add_gloss %}
          <p>{% blocktrans %}
             Here you see the backup video objects. It is possible that the version numbers are not sequential.
             These can be renumbered. The checksum is also shown to see whether a video is a duplicate of the primary video. You can remove these.
             {% endblocktrans %}
          </p>
-         <button id='renumber_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#renumber_modal'>{% trans "Renumber Backups" %}</button>
+         <button id='renumber_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#renumber_modal'>{% trans "Renumber Backups" %}</button>
 
           <div class="modal fade" id="renumber_modal" role="dialog" aria-labelledby="#modalRenumber" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -368,7 +370,7 @@ $('.quick_preview').click(function(e)
                 </div>
               </div>
          </div>
-         <button id='backups_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#backups_modal_{{object_id}}'>{% trans "Remove Backups" %}</button>
+         <button id='backups_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#backups_modal_{{object_id}}'>{% trans "Remove Backups" %}</button>
 
           <div class="modal fade" id="backups_modal_{{object_id}}" role="dialog" aria-labelledby="#modalBackups" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -393,7 +395,7 @@ $('.quick_preview').click(function(e)
                 </div>
               </div>
          </div>
-         <button id='duplicates_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#duplicates_modal'>{% trans "Remove Duplicates of Primary Video" %}</button>
+         <button id='duplicates_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#duplicates_modal'>{% trans "Remove Duplicates of Primary Video" %}</button>
 
           <div class="modal fade" id="duplicates_modal" role="dialog" aria-labelledby="#modalDuplicates" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -418,7 +420,7 @@ $('.quick_preview').click(function(e)
                 </div>
               </div>
          </div>
-         <button id='weedout_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#weedout_modal'>{% trans "Weed Out Duplicates" %}</button>
+         <button id='weedout_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#weedout_modal'>{% trans "Weed Out Duplicates" %}</button>
 
           <div class="modal fade" id="weedout_modal" role="dialog" aria-labelledby="#modalWeedout" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -445,21 +447,21 @@ $('.quick_preview').click(function(e)
          </div>
         {% endif %}
     <table class='table table-condensed table-condensed-light' style="width:100%;">
-    <tr><th>{% translate "Object Id" %}</th><th>{% translate "Version" %}</th><th>{% translate "Relative Path" %}</th><th>{% trans "Checksum" %}</th><th>{% trans "Download" %}</th><th>{% trans "Preview" %}</th></tr>
+    <tr><th class="th th-light">{% translate "Object Id" %}</th><th class="th th-light">{% translate "Version" %}</th><th class="th th-light">{% translate "Relative Path" %}</th><th class="th th-light">{% trans "Checksum" %}</th><th class="th th-light">{% trans "Download" %}</th><th class="th th-light">{% trans "Preview" %}</th></tr>
     {% for object_id, version, relative_path, checksum, file_name in backup_videos %}
-    <tr><td>{{object_id}}</td><td>{{version}}</td><td>{{relative_path}}</td><td>{{checksum|default:"NOT FOUND"}}</td>
-        <td>{% if checksum %}
+    <tr><td class="td td-light">{{object_id}}</td><td class="td td-light">{{version}}</td><td class="td td-light">{{relative_path}}</td><td class="td td-light">{{checksum|default:"NOT FOUND"}}</td>
+        <td class="td td-light">{% if checksum %}
             <a download="{{file_name}}"
                href="{{PREFIX_URL}}{{protected_media_url}}{{relative_path}}">{{file_name}}</a>
             {% endif %}
         </td>
-        <td>{% if checksum %}
+        <td class="td td-light">{% if checksum %}
             <div>
             <button id='backup_preview_button_{{object_id}}'
                 class="quick_preview btn btn-primary" style="width:auto;"
-                data-target="#preview_{{object_id}}"
+                data-bs-target="#preview_{{object_id}}"
                 data-glossid='{{gloss.id}}' data-glossvideoid='{{object_id}}'
-                data-toggle='modal'>{% trans "Preview" %}
+                data-bs-toggle='modal'>{% trans "Preview" %}
             </button>
                 <div class="modal fade" id="preview_{{object_id}}">
                      <div class="modal-dialog modal-lg left-modal">
@@ -472,7 +474,7 @@ $('.quick_preview').click(function(e)
                                     <table class='table table-condensed'>
                                         <tbody class="tbody tbody-light">
                                             <tr>
-                                                <td id="preview_backup_video_{{object_id}}">
+                                                <td class="td td-light" id="preview_backup_video_{{object_id}}">
 
                                                 </td>
                                             </tr>
@@ -499,17 +501,17 @@ $('.quick_preview').click(function(e)
     {% endif %}
 
     {% if wrongly_named_videos and perms.dictionary.change_gloss %}
-    <div class="panel panel-default panel-default-light">
+    <div class="card panel panel-default panel-default-light">
 
-    <div class="panel-heading" data-toggle="collapse" data-target="#wrongly_named">{% trans "Incorrect Filenames" %} ({{wrongly_named_videos|length}})</div>
-    <div class="panel-body collapse" id="wrongly_named">
+    <div class="card-header panel-heading" data-bs-toggle="collapse" data-bs-target="#wrongly_named">{% trans "Incorrect Filenames" %} ({{wrongly_named_videos|length}})</div>
+    <div class="card-body panel-body collapse" id="wrongly_named">
          {% if perms.dictionary.add_gloss %}
          <p>{% blocktrans %}
             Here you see the video objects that link to a file with an incorrect filename.
             These can be deleted.
             {% endblocktrans %}
          </p>
-         <button id='remove_btn' class='btn btn-primary copy-button' data-toggle='modal' data-target='#remove_modal'>{% trans "Remove Obsolete Files" %}</button>
+         <button id='remove_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#remove_modal'>{% trans "Remove Obsolete Files" %}</button>
 
           <div class="modal fade" id="remove_modal" role="dialog" aria-labelledby="#modalRenumber" aria-hidden="true">
              <div class="modal-dialog modal-lg">
@@ -536,9 +538,9 @@ $('.quick_preview').click(function(e)
         {% endif %}
 
     <table class='table table-condensed table-condensed-light' style="width:100%;">
-    <tr><th>{% translate "Object Id" %}</th><th>{% translate "Version" %}</th><th>{% trans "Perspective" %}</th><th>{% trans "NME" %}</th><th>{% translate "Relative Path" %}</th><th>{% trans "Checksum" %}</th></tr>
+    <tr><th class="th th-light">{% translate "Object Id" %}</th><th class="th th-light">{% translate "Version" %}</th><th class="th th-light">{% trans "Perspective" %}</th><th class="th th-light">{% trans "NME" %}</th><th class="th th-light">{% translate "Relative Path" %}</th><th class="th th-light">{% trans "Checksum" %}</th></tr>
     {% for object_id, version, perspective, nme, relative_path, checksum in wrongly_named_videos %}
-    <tr><td>{{object_id}}</td><td>{{version}}</td><td>{{perspective}}</td><td>{{nme}}</td><td>{{relative_path}}</td><td>{{checksum|default:"NOT FOUND"}}</td></tr>
+    <tr><td class="td td-light">{{object_id}}</td><td class="td td-light">{{version}}</td><td class="td td-light">{{perspective}}</td><td class="td td-light">{{nme}}</td><td class="td td-light">{{relative_path}}</td><td class="td td-light">{{checksum|default:"NOT FOUND"}}</td></tr>
     {% endfor %}
     </table>
     </div>
