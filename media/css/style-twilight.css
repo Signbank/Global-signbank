@@ -32,6 +32,15 @@
     --search-results-dark: hsl(0, 0%, 90%);
     --search-results-luminosity: 0.35%;
     --search-results-luminosity-hover: 0.7%;
+    --bs-root-font-size:14px;
+    --bs-btn-font-size: 0.875rem; /* 14px */
+    --bs-btn-padding-y: 0.375rem;
+    --bs-btn-padding-x: 0.75rem;
+}
+.btn {
+  --bs-btn-padding-y: 0.375rem;
+  --bs-btn-padding-x: 0.75rem;
+  --bs-btn-font-size: 0.875rem; /* 14px */
 }
 html,
 body {
@@ -41,6 +50,7 @@ body {
   background-color: white;
   color: black;
   /* The html and body elements cannot have any padding or margin. */
+  font-size: 14px; /* Scales all rem units across the entire page */
 }
 .body-dark {
   background-color: var(--well-background);

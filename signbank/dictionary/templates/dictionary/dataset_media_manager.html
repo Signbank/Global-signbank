@@ -1,9 +1,9 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
 {% load has_group %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 
 {% load guardian_tags %}
 
@@ -49,15 +49,15 @@ function ready_videos(el) {
 
 <style>
 .zip-group-item.active {
-    background-color: #fff;
-    color: #000;
+    /*background-color: #fff;*/
+    color: blue;
 }
 .zip-group-item.active:hover {
-    color: #000;
+    color: blue;
 }
 .zip-group-item {
     display: flex;
-    color: black;
+    /*color: black;*/
     overflow: visible;
 }
 .zip-group-item:hover {
@@ -66,7 +66,7 @@ function ready_videos(el) {
 </style>
 {% endblock %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Manage Dataset Media{% endblocktrans %}
 {% endblock %}
 
@@ -75,15 +75,16 @@ function ready_videos(el) {
 <h3>{% trans "Manage Dataset Media" %}</h3>
 
     <table class='table table-condensed table-condensed-light'>
-        <tr><th style="width:300px;">{% trans "Dataset name" %}</th><td style="width:1200px;">{{dataset.name}}</td></tr>
-        <tr><th>{% trans "Acronym" %}</th><td>{{dataset.acronym}}</td></tr>
-        <tr><th>{% trans "Number of glosses" %}</th><td>{{nr_of_public_glosses}} public glosses, {{nr_of_glosses}} total</td></tr>
-        <tr><th>{% trans "Accessible by others" %}</th>
+        <tbody class="tbody tbody-light">
+        <tr><th class="th th-light" style="width:300px;">{% trans "Dataset name" %}</th><td style="width:1200px;">{{dataset.name}}</td></tr>
+        <tr><th class="th th-light">{% trans "Acronym" %}</th><td>{{dataset.acronym}}</td></tr>
+        <tr><th class="th th-light">{% trans "Number of glosses" %}</th><td>{{nr_of_public_glosses}} public glosses, {{nr_of_glosses}} total</td></tr>
+        <tr><th class="th th-light">{% trans "Accessible by others" %}</th>
             <td id='is_public'>{% if dataset.is_public %}True{% else %}False{% endif %}
             </td>
         </tr>
         <tr>
-        <th>
+        <th class="th th-light">
           <div class="text-container"><p>{% trans "Videos Archive" %}</p></div>
         </th>
         <td colspan="2">
@@ -99,7 +100,7 @@ function ready_videos(el) {
         </td>
         </tr>
         <tr>
-        <th>
+        <th class="th th-light">
           <div class="text-container"><p>{% trans "Zipped Archives" %}</p></div>
         </th>
         <td colspan="2">
@@ -117,9 +118,9 @@ function ready_videos(el) {
                   <div id='zipfile_{{zipfileid}}' class='collapse'>
                   <table class="table table-condensed zip-group-hover" style="padding: 0;">
                   <tr class="zip-group-item active" style="padding: 0;">
-                      <th style="width:600px;"><span>{% trans "PATH" %}</span></th>
-                      <th style="width:400px;"><span>{% trans "VIDEO" %}</span></th>
-                      <th style="width:200px;"><span>{% trans "INFO" %}</span></th>
+                      <th class="th th-light" style="width:600px;"><span>{% trans "PATH" %}</span></th>
+                      <th class="th th-light" style="width:400px;"><span>{% trans "VIDEO" %}</span></th>
+                      <th class="th th-light" style="width:200px;"><span>{% trans "INFO" %}</span></th>
                   </tr>
                     {% for struct, status in zipcontents.items %}
                     <tr class="zip-group-item" style="padding: 0;">
@@ -147,18 +148,19 @@ function ready_videos(el) {
         </td>
         </tr>
         <tr>
-            <th>{% trans "Status Video Files in Import Folder" %}</th>
-            <td colspan="2">
-              <div name="status_uploaded_video_files"
+            <th class="th th-light">{% trans "Status Video Files in Import Folder" %}</th>
+            <td class="td td-light" colspan="2">
+              <div id="status_uploaded_video_files"
                     style="display:block; width:1200px;">
                   <table class="zip-group-hover" style="padding:0;">
+                      <tbody class="tbody tbody-light">
                       {% for lang3char, status_files in uploaded_video_files.items %}
                       {% if status_files %}
                       <tr class="zip-group-item active" style="padding: 0;">
 
-                              <th style="width:600px;">{% trans "FILE" %}</th>
-                              <th style="width:400px;">{% trans "GLOSS" %}</th>
-                              <th style="width:200px;">{% trans "IMPORT STATUS" %}</th>
+                              <th class="th th-light" style="width:600px;">{% trans "FILE" %}</th>
+                              <th class="th th-light" style="width:400px;">{% trans "GLOSS" %}</th>
+                              <th class="th th-light" style="width:200px;">{% trans "IMPORT STATUS" %}</th>
 
                       </tr>
                       {% for videopath, videofile, filename, video_format_okay, gloss in status_files %}
@@ -188,12 +190,13 @@ function ready_videos(el) {
                     {% endfor %}
                     {% endif %}
                     {% endfor %}
+                    </tbody>
                 </table>
               </div>
             </td>
         </tr>
         <tr>
-        <th>
+        <th class="th th-light">
           <div class="text-container"><p>{% trans "Import Videos to Glosses" %}</p></div>
         </th>
         <td colspan="2">
@@ -207,20 +210,20 @@ function ready_videos(el) {
         </td>
         </tr>
 
-        <tr><th><div class="text-container"><p>{% trans "Imported Videos" %}</p></div></th>
+        <tr><th class="th th-light"><div class="text-container"><p>{% trans "Imported Videos" %}</p></div></th>
             <td colspan="2"></td>
         </tr>
         <tr>
-            <th></th>
+            <th class="th th-light"></th>
             <td colspan="2">
                 <div>
                     <table class="table table-responsive table-responsive-light" style="width:1200px;">
                         <thead id="imported_videos_header">
                         <tr>
-                            <th style='width:300px;'>
+                            <th class="th th-light" style='width:300px;'>
                                 {% trans "GLOSS" %}
                             </th>
-                            <th style='width:600px;'>
+                            <th class="th th-light" style='width:600px;'>
                                 {% trans "VIDEO" %}
                             </th>
                         </tr>
@@ -232,6 +235,7 @@ function ready_videos(el) {
                 </div>
             </td>
         </tr>
+        </tbody>
     </table>
 </div>
 

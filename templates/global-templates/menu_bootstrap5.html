@@ -81,7 +81,7 @@
     {% endfor %}
 
     </ul>
-    <div class="nav float-start flex-row">
+    <div class="nav float-start flex-row" style="padding-right:20px;">
     <form class="navbar-form navbar-form-light float-start" role="search" id="frmSearch" name="frmSearch" method="get" action="{{PREFIX_URL}}/signs/search/">
         {% csrf_token %}
             <div class="text-container text-container-light {% if USE_REGULAR_EXPRESSIONS %}hasTooltip{% endif %}">

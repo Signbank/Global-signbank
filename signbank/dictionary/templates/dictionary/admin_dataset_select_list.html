@@ -1,10 +1,10 @@
-{% extends "baselayout.html" %}
+{% extends "baselayout_bootstrap5.html" %}
 {% load i18n %}
 {% load stylesheet %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load guardian_tags %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Signbank: Dataset Selection{% endblocktrans %}
 {% endblock %}
 
@@ -35,7 +35,7 @@ function select_no_datasets() {
 <button id="select_none_top" value='select_none' onclick="select_no_datasets()" class="btn btn-default btn-default-light">{% trans "Select None" %}</button>
 <input class="btn btn-default btn-default-light" type="submit" value="{% trans 'Save selection' %}"/>
 {% csrf_token %}
-<table class='table table-condensed table-condensed-light'>
+<table class='table table-sm table-condensed table-condensed-light'>
     <thead class="thead thead-light">
       <tr>
           <th class='th th-light' width="5%">{% trans "Selected" %}</th>

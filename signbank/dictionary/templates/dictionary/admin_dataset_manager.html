@@ -1,7 +1,7 @@
-{% extends "baselayout.html" %}
+{% extends "baselayout_bootstrap5.html" %}
 {% load i18n %}
 {% load stylesheet %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load has_group %}
 {% load guardian_tags %}
 
@@ -56,7 +56,7 @@ tr > td > form > input[type="submit"] {
 
 {% endblock %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Signbank: Manage Datasets{% endblocktrans %}
 {% endblock %}
 
@@ -68,7 +68,7 @@ tr > td > form > input[type="submit"] {
 
 <a href="{% url 'admin_dataset_field_choices' %}"><button class="btn btn-primary" >{% trans "Exclude field choices for datasets" %}</button></a>
 
-<table class='table table-condensed table-condensed-light'>
+<table class='table table-sm table-condensed table-condensed-light'>
     <thead class="thead thead-light">
       <tr>
           <th style="width:100px;">{% trans "Dataset Name" %}</th>
@@ -108,8 +108,9 @@ tr > td > form > input[type="submit"] {
       {% get_obj_perms request.user for dataset as "dataset_perms" %}
       {% if "change_dataset" in dataset_perms %}
         <tr style="z-index:0;">
-            <td>
-                <table class="table table-condensed">
+            <td style="width:200px;">
+                <table class="table table-sm table-condensed table-condensed-light">
+                    <tbody class="tbody tbody-light">
                     <tr>
                         <td><a href="{{PREFIX_URL}}/datasets/{{dataset.acronym}}" >{{ dataset.name }}</a></td>
                     </tr>
@@ -131,10 +132,11 @@ tr > td > form > input[type="submit"] {
                                 <button id='manage_video_storage_{{dataset.id}}' class='btn btn-primary' name='manage_media'>{% trans "Manage Video Storage" %}</button></a>
                         </td>
                     </tr>
+                    </tbody>
                 </table>
             </td>
             <td>
-                <div data-toggle="collapse" data-target="#dataset_{{dataset.id}}_manage_view">
+                <div data-bs-toggle="collapse" data-bs-target="#dataset_{{dataset.id}}_manage_view">
                     <button class="btn-default btn-default-light">{% trans "Manage" %}</button>
                 </div>
                 <div id='dataset_{{dataset.id}}_manage_view' class='collapse'>
@@ -158,7 +160,7 @@ tr > td > form > input[type="submit"] {
                         <div class="hidden">
                             <input type="hidden" name='dataset_acronym' class='form-control form-control-light' value='{{dataset.acronym}}' >
                         </div>
-                        <table class='table table-condensed'>
+                        <table class='table table-sm table-condensed table-condensed-light'>
                         <tr>
                             <td>
                             {% csrf_token %}
@@ -180,7 +182,7 @@ tr > td > form > input[type="submit"] {
                         <div class="hidden">
                             <input type="hidden" name='dataset_acronym' class='form-control form-control-light' value='{{dataset.acronym}}' >
                         </div>
-                        <table class='table table-condensed'>
+                        <table class='table table-sm table-condensed table-condensed-light'>
                         <tr>
                             <td>
                             {% csrf_token %}
@@ -204,7 +206,7 @@ tr > td > form > input[type="submit"] {
                 </div>
             </td>
             <td>
-                <div data-toggle="collapse" data-target="#dataset_{{dataset.id}}_manage_change">
+                <div data-bs-toggle="collapse" data-bs-target="#dataset_{{dataset.id}}_manage_change">
                     <button class="btn-default btn-default-light">{% trans "Manage" %}</button>
                 </div>
                 <div id='dataset_{{dataset.id}}_manage_change' class='collapse'>
@@ -228,7 +230,7 @@ tr > td > form > input[type="submit"] {
                         <div class="hidden">
                             <input type="hidden" name='dataset_acronym' class='form-control form-control-light' value='{{dataset.acronym}}' >
                         </div>
-                        <table class='table table-condensed'>
+                        <table class='table table-sm table-condensed table-condensed-light'>
                         <tr>
                             <td>
                             {% csrf_token %}
@@ -250,7 +252,7 @@ tr > td > form > input[type="submit"] {
                         <div class="hidden">
                             <input type="hidden" name='dataset_acronym' class='form-control form-control-light' value='{{dataset.acronym}}' >
                         </div>
-                        <table class='table table-condensed'>
+                        <table class='table table-sm table-condensed table-condensed-light'>
                         <tr>
                             <td>
                             {% csrf_token %}
@@ -303,7 +305,7 @@ tr > td > form > input[type="submit"] {
               </div>
             </td>
           <td>
-            <div data-toggle="collapse" data-target="#dataset_{{dataset.acronym}}_metadata" class="multi-collapse-meta-{{dataset.pk}}">
+            <div data-bs-toggle="collapse" data-bs-target="#dataset_{{dataset.acronym}}_metadata" class="multi-collapse-meta-{{dataset.pk}}">
                 <button class="btn-default btn-default-light">{% trans "Manage" %}</button>
             </div>
             <div id='dataset_{{dataset.acronym}}_metadata' class='collapse multi-collapse-meta-{{dataset.pk}}' >
@@ -332,7 +334,7 @@ tr > td > form > input[type="submit"] {
           </div>
           </td>
           <td>
-              <div id="dataset_{{dataset.acronym}}_eafs" data-toggle="collapse" data-target=".multi-collapse-{{dataset.pk}}">
+              <div id="dataset_{{dataset.acronym}}_eafs" data-bs-toggle="collapse" data-bs-target=".multi-collapse-{{dataset.pk}}">
                   <button class="btn-default btn-default-light">{% trans "Manage" %}</button>
               </div>
               <div id='dataset_{{dataset.acronym}}_view_eafs' class='collapse multi-collapse-{{dataset.pk}}' data-parent="#dataset_{{dataset.acronym}}_eafs">

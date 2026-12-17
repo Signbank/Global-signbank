@@ -1,9 +1,9 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
 {% load has_group %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 
 {% load guardian_tags %}
 
@@ -83,7 +83,7 @@ dd {
 </style>
 {% endblock %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Manage Dataset Video Storage{% endblocktrans %}
 {% endblock %}
 
