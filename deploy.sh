@@ -22,7 +22,7 @@ cp "$ROOT"writable/database/signbank.db "$ROOT"writable/database/manual_backups/
 chmod a-w "$ROOT"writable/database/manual_backups/before_latest_deploy.db
 
 #Step 4: install any new requirements
-pip install -r "$ROOT"repo/requirements.txt
+"$ROOT"env/bin/pip install -r "$ROOT"repo/requirements.txt
 
 #Step 5: migrate the database
 python "$ROOT"repo/bin/develop.py migrate
