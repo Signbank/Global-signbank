@@ -1,12 +1,12 @@
-{% extends 'baselayout.html' %}
+{% extends 'baselayout_bootstrap5.html' %}
 {% load i18n %}
 {% load stylesheet %}
 {% load annotation_idgloss_translation %}
-{% load bootstrap3 %}
+{% load django_bootstrap5 %}
 {% load tagging_tags %}
 {% load wrong_sign %}
 
-{% block bootstrap3_title %}
+{% block bootstrap5_title %}
 {% blocktrans %}Query List View{% endblocktrans %}
 {% endblock %}
 
@@ -422,12 +422,12 @@ table {
 {% endblock %}
 
 {% block content %}
-<div class="navbar" id="searchquery" style="background-color:inherit;z-index: 50;">
+<div class="navbar" id="searchquery" style="background-color:inherit;z-index: 50;border-top:10px;padding-top:40px;">
 
 
 </div>
-<div id="signinfo" class='navbar navbar-collapse navbar-collapse-light' style="margin-right:15px;z-index:100;">
-    <div id="view_tabs" style="margin-right:15px;z-index:100;" class='view-tabs view-tabs-light'>
+<div id="signinfo" class="navbar navbar-light container-fluid" style="margin-right:15px;z-index:100;border-top:10px;padding-top:40px;">
+    <div id="view_tabs" style="margin-right:15px;z-index:100;" class='view-tabs view-tabs-light flex-row'>
     <ul class='nav nav-tabs nav-tabs-light'>
         <li class="nav-item">
             <a class='nav-link active' href="{{PREFIX_URL}}/analysis/queries/">{% trans "Query View" %}</a>
@@ -446,17 +446,17 @@ table {
 
     {% else %}
     <h3>{% trans "Query Parameters" %}</h3>
-    <table class="table table-bordered table-frequency table-frequency-light"
+    <table class="table table-sm table-bordered table-frequency table-frequency-light"
            style="z-index:0;padding-top: 100px;width:1000px;">
         <thead id='query_table_header'>
             <tr class="frequency-cell frequency-cell-light">
-                <th >{% trans "Field" %}</th>
-                <th >{% trans "Value" %}</th>
+                <th class="th th-light">{% trans "Field" %}</th>
+                <th class="th th-light">{% trans "Value" %}</th>
             </tr>
         </thead >
         <tbody >
         {% for key, value in query_parameters.items %}
-        <tr><td >{{query_parameters_mapping|get_item:key}}</td>
+        <tr><td class="td td-light">{{query_parameters_mapping|get_item:key}}</td>
             {% if key == 'tags[]' %}
                 <td >{% for qv in query_parameters_values_mapping|get_item:key %}
                    <div class='tagQP' >
@@ -465,10 +465,10 @@ table {
                    </div>
                     {% if not forloop.last %} {% endif %}{% endfor %}</td>
             {% elif '[]' in key %}
-            <td >{% for qv in query_parameters_values_mapping|get_item:key %}<button
+            <td class="td td-light">{% for qv in query_parameters_values_mapping|get_item:key %}<button
                 class="btn btn-primary btn-sm disabled">{{qv}}</button>{% if not forloop.last %} {% endif %}{% endfor %}</td>
             {% else %}
-                    <td >{{query_parameters_values_mapping|get_item:key}}</td>
+                    <td class="td td-light">{{query_parameters_values_mapping|get_item:key}}</td>
             {% endif %}
         </tr>
         {% endfor %}
@@ -495,7 +495,7 @@ table {
     </div>
     {% else %}
     <div class="btn-group">
-        <button class="btn querySaveInfo" data-toggle='modal' data-target='#save_not_available'
+        <button class="btn querySaveInfo" data-bs-toggle='modal' data-bs-target='#save_not_available'
             type="button">{% trans "Save Query" %}</button>
     </div>
     {% endif %}
@@ -526,14 +526,14 @@ table {
 
     <br>
     <h3>{% trans "Glosses Matching Query" %}</h3>
-    <div class="panel-heading" data-toggle="collapse"
-         data-target="#query_toggle_panel">{% trans "Columns can be hidden to focus on relevant results." %}
-        <span id="info_query_toggle" class="glyphicon glyphicon-th-list"></span>
+    <div class="card-header panel-heading" data-bs-toggle="collapse"
+         data-bs-target="#query_toggle_panel">{% trans "Columns can be hidden to focus on relevant results." %}
+        <span id="info_query_toggle" class="bi bi-list"></span>
     </div>
     <div id="query_toggle_panel" class='collapse'>
-    <table class="table table-bordered table-bordered-light query-toggles query-toggles-light">
+    <table class="table table-sm table-bordered table-bordered-light query-toggles query-toggles-light">
     <tr>
-    <td><span>{% trans "Annotation ID Gloss" %}</span>
+    <td class="td td-light"><span>{% trans "Annotation ID Gloss" %}</span>
     {% for dataset_lang in dataset_languages %}
     <button name="button_annotation_{{dataset_lang.language_code_2char}}"
             id="button_annotation_{{dataset_lang.language_code_2char}}" type='submit' onclick="do_toggle_annotation(this);"
@@ -543,7 +543,7 @@ table {
     {% endfor %}
     </td>
 
-    <td><span>{% trans "Lemma ID Gloss" %}</span>
+    <td class="td td-light"><span>{% trans "Lemma ID Gloss" %}</span>
     {% for dataset_lang in dataset_languages %}
     <button name="button_lemma_{{dataset_lang.language_code_2char}}"
             id="button_lemma_{{dataset_lang.language_code_2char}}" type='submit' onclick="do_toggle_lemma(this);"
@@ -553,7 +553,7 @@ table {
     {% endfor %}
     </td>
 
-    <td><span>{% trans "Senses" %}</span>
+    <td class="td td-light"><span>{% trans "Senses" %}</span>
     {% for dataset_lang in dataset_languages %}
     <button name="button_translation_{{dataset_lang.language_code_2char}}"
             id="button_translation_{{dataset_lang.language_code_2char}}" type='submit' onclick="do_toggle_translations(this);"
@@ -564,7 +564,7 @@ table {
     </td>
     </tr>
     <tr>
-    <td style="width:300px;" colspan=3 ><span>{% trans "Gloss List Fields" %}</span>
+    <td class="td td-light" style="width:300px;" colspan=3 ><span>{% trans "Gloss List Fields" %}</span>
     {% for fieldname,label in TOGGLE_GLOSS_LIST_DISPLAY_FIELDS %}
         <button name="button_{{fieldname}}" id="button_{{fieldname}}" type='submit' onclick="do_toggle_field(this);"
             value="{{fieldname}}" style="text-decoration:none;">
@@ -575,7 +575,7 @@ table {
     </tr>
     {% if TOGGLE_QUERY_PARAMETER_FIELDS %}
     <tr>
-    <td style="width:300px;" colspan=3 ><span>{% trans "Query Parameter Fields" %}</span>
+    <td class="td td-light" style="width:300px;" colspan=3 ><span>{% trans "Query Parameter Fields" %}</span>
     {% for fieldname,label in TOGGLE_QUERY_PARAMETER_FIELDS %}
         <button name="button_{{fieldname}}" id="button_qp_{{fieldname}}" type='submit' onclick="do_toggle_qp_field(this);"
             value="{{fieldname}}" style="text-decoration:none;">
@@ -586,7 +586,7 @@ table {
     </tr>
     {% endif %}
     <tr>
-    <td style="width:300px;" colspan=3 ><span>{% trans "Publication Fields" %}</span>
+    <td class="td td-light" style="width:300px;" colspan=3 ><span>{% trans "Publication Fields" %}</span>
     {% if SHOW_DATASET_INTERFACE_OPTIONS and selected_datasets|length > 1 %}
         <button name="button_dataset" id="button_pub_dataset" type='submit' onclick="do_toggle_pub_field(this);"
             value="dataset" style="text-decoration:none;">
@@ -612,13 +612,13 @@ table {
     <br>
 
     <div class='table-responsive'>
-    <table class='table table-condensed' id = 'glosslist_table'>
-        <thead id='glosslist_table_header'>
+    <table class='table table-sm table-condensed table-condensed-light' id='glosslist_table'>
+        <thead class="thead thead-light" id='glosslist_table_header'>
         <tr id='glosslist_table_header_dummy'></tr>
         </thead>
         <tbody class='tbody tbody-light'>
         {% for gloss in object_list %}
-        <tr id = "focusgloss_{{gloss.id}}">
+        <tr id="focusgloss_{{gloss.id}}">
             </tr>
         {% endfor %}
         </tbody>
