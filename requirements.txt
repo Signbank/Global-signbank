@@ -1,7 +1,7 @@
 Django==6.0.4
 django-bootstrap3==26.3
 django-colorfield==0.14.0
-django-easy-audit
+django-easy-audit==1.3.9
 django-guardian==3.5.2
 django-modeltranslation==0.20.6
 django-summernote==0.8.20
