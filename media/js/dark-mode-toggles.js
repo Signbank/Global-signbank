@@ -65,6 +65,8 @@ function toggle_dark_mode() {
 
   toggleClasses(".btn-default", "btn-default-light", "btn-default-dark");
 
+  toggleClasses(".btn-video-control", "btn-video-control-light", "btn-video-control-dark");
+
   toggleClasses(".btn-action", "btn-action-light", "btn-action-dark");
 
   toggleClasses(".tbody", "tbody-light", "tbody-dark");

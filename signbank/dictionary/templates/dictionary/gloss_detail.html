@@ -124,15 +124,23 @@
 <style>
 .video_button:hover {
     color: red;
+    border: 0;
+    outline: 0;
 }
 .video_button.active {
     color: red;
+    border: 0;
+    outline: 0;
 }
 .video_button_nme:hover {
     color: red;
+    border: 0;
+    outline: 0;
 }
 .video_button_nme.active {
     color: red;
+    border: 0;
+    outline: 0;
 }
 .toggle-container {
     display: flex;
@@ -455,9 +463,14 @@
 <style>
 #view_tabs.affix {
     position:fixed;
+    z-index: 1030;
 }
 #searchquery.affix {
     position:fixed;
+    z-index: 1030;
+}
+.modal-dialog {
+    margin-top: calc(var(--navbar-height) + 1rem);
 }
 </style>
 
@@ -582,20 +595,20 @@
                 <div class="modal-footer">
                     {% if not query_parameters.items %}
                         {% if not default_query_parameters.items %}
-                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Dismiss" %}</button>
+                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Dismiss" %}</button>
                         {% else %}
                             <form id="use_default_query_parameters" action='' method="POST">
                             {% csrf_token %}
                             <button type='submit' class="btn btn-primary" name="use_default_query_parameters"
                                     value="default_parameters"><span>{% trans "Run Query" %}</span></button>
                             <input type="hidden" id="default_parameters" name="default_parameters" value="{{json_default_query_parameters}}">
-                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Dismiss" %}</button>
+                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Dismiss" %}</button>
                             </form>
                         {% endif %}
                     {% else %}
                         <button class="btn-query"><a href="{{PREFIX_URL}}/signs/search/?query" type='submit'
                                     style="text-decoration:none;padding-bottom:10px;color:white;">{% trans "Run Query" %}</a></button>
-                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Dismiss" %}</button>
+                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Dismiss" %}</button>
                     {% endif %}
                 </div>
 
@@ -657,7 +670,7 @@
          {% if perms.dictionary.add_gloss and selected_datasets|length > 1 %}
          <button id='copy_gloss_btn' class='btn btn-primary copy-button' data-bs-toggle='modal' data-bs-target='#copy_gloss_modal'>{% trans "Copy" %}</button>
 
-          <div class="modal fade" id="copy_gloss_modal" role="dialog" aria-labelledby="#modalGlossCopy" aria-hidden="true">
+          <div class="modal fade" id="copy_gloss_modal" tabindex="-1" role="dialog" aria-labelledby="#modalGlossCopy" aria-hidden="true">
              <div class="modal-dialog modal-lg">
                 <div class="modal-content">
                     <div class='modal-header'>
@@ -672,7 +685,7 @@
                      </div>
                   <form id="copy_gloss" method='get'>
                       {% csrf_token %}
-                      <table class='table' style='width: 1200px;margin-left:20px;'>
+                      <table class='table' style='width: auto;margin-left:20px;'>
                          <tr>
                              <th class="th th-light">{% trans "Source Dataset" %}</th>
                              <th class="th th-light">{{gloss.lemma.dataset.acronym}}</th>
@@ -699,7 +712,7 @@
                       <input type='hidden' name='format' value='Copy'>
                       <input type='hidden' name='value' value='confirmed'>
                       <div class="modal-footer">
-                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                         {% if not gloss_is_duplicate %}
                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Copy Create" %}'>
                         {% endif %}
@@ -741,20 +754,20 @@
                         <table class="table table-sm table-condensed table-bordered">
                             {% for key, glosses in related_objects.items %}
                             <tr>
-                                <td style="width:240px">{{key}}</td>
-                                <td>{{glosses}}</td>
+                                <td class="td td-light" style="width:240px">{{key}}</td>
+                                <td class="td td-light">{{glosses}}</td>
                             </tr>
                             {% endfor %}
                             <tr>
-                                <td>{% trans "Related Glosses" %}</td>
-                                <td>{{extended_related_objects}}</td>
+                                <td class="td td-light">{% trans "Related Glosses" %}</td>
+                                <td class="td td-light">{{extended_related_objects}}</td>
                             </tr>
                         </table>
                         {% endif %}
                      </div>
                   <form id="move_gloss" method='get'>
                       {% csrf_token %}
-                      <table class='table' style='width: 1200px;margin-left:20px;'>
+                      <table class='table' style='width: auto;margin-left:20px;'>
                          <tr>
                              <th class="th th-light">{% trans "Source Dataset" %}</th>
                              <th class="th th-light">{{gloss.lemma.dataset.acronym}}</th>
@@ -781,7 +794,7 @@
                       <input type='hidden' name='format' value='Move'>
                       <input type='hidden' name='value' value='confirmed'>
                       <div class="modal-footer">
-                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Move" %}'>
                       </div>
                   </form>
@@ -806,18 +819,18 @@
     <div id="buttonbar-top" style="background-color:transparent;height:auto;">
     {% for perspvideo in gloss.get_perspective_videos %}
         {% if perspvideo.perspective == 'left' %}
-        <button class="btn video_button" id="show_left" style="font-size:18px;background-color:transparent;">
-            <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
+        <button class="btn video_button" id="show_left" style="font-size:18px;background-color:transparent;border:0;outline:0;">
+            <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;border:0;outline:0;"></span>
         </button>
         {% endif %}
     {% endfor %}
-    <button class="btn video_button active" id="show_middle" style="font-size:18px;background-color:transparent;">
+    <button class="btn video_button active" id="show_middle" style="font-size:18px;background-color:transparent;border:0;outline:0;">
         <span class="bi bi-person-fill"></span>
     </button>
     {% for perspvideo in gloss.get_perspective_videos %}
         {% if perspvideo.perspective == 'right' %}
-        <button class="btn video_button" id="show_right" style="font-size:18px;background-color:transparent;">
-            <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;"></span></button>
+        <button class="btn video_button" id="show_right" style="font-size:18px;background-color:transparent;border:0;outline:0;">
+            <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;border:0;outline:0;"></span></button>
         {% endif %}
     {% endfor %}
     </div>
@@ -834,12 +847,12 @@
         {% endfor %}
         </div>
         <div id="buttonbar" style="background-color:transparent;">
-        <button class="btn" id="play_perspective" onclick="play_perspective();"
-                style="font-size:16px;background-color:transparent;"><span class="bi bi-play-fill"></span></button>
-        <button class="btn" id="pause_perspective" onclick="pause_perspective();"
-                style="font-size:16px;background-color:transparent;"><span class="bi bi-pause-fill"></span></button>
-        <button class="btn" id="fullscreen_perspective" onclick="openFullscreen();"
-                style="font-size:16px;background-color:transparent;"><span class="bi bi-arrows-fullscreen"></span></button>
+        <button class="btn btn-video-control btn-video-control-light" id="play_perspective" onclick="play_perspective();"
+                style="font-size:16px;background-color:transparent;border:0;outline:0;"><span class="bi bi-play-fill"></span></button>
+        <button class="btn btn-video-control btn-video-control-light" id="pause_perspective" onclick="pause_perspective();"
+                style="font-size:16px;background-color:transparent;border:0;outline:0;"><span class="bi bi-pause-fill"></span></button>
+        <button class="btn btn-video-control btn-video-control-light" id="fullscreen_perspective" onclick="openFullscreen();"
+                style="font-size:16px;background-color:transparent;border:0;outline:0;"><span class="bi bi-arrows-fullscreen"></span></button>
         </div>
         <br>
     {% else %}
@@ -1015,7 +1028,7 @@
                     <div class="modal-footer">
                         <input type="submit" class="choose_still btn btn-primary" id="choose_still" data-glossid="{{gloss.id}}"
                                style="width:auto;" value='{% trans "Choose Image" %}'>
-                        <button type="button" class="btn btn-primary" data-dismiss="modal">{% trans "Dismiss" %}</button>
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">{% trans "Dismiss" %}</button>
                     </div>
                 </div>
             </div>
@@ -1078,7 +1091,7 @@
                                           <input type='hidden' name='id' value='perspectivevideo_delete_{{perspvideo.id}}'>
                                           <input type='hidden' name='value' value='confirmed'>
                                           <div class="modal-footer">
-                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                             <input type="submit" class="btn btn-danger" value='{% trans "Confirm Delete" %}'>
                                           </div>
                                         </form>
@@ -1181,7 +1194,7 @@
                   <input type='hidden' name='id' value='deletegloss'>
                   <input type='hidden' name='value' value='confirmed'>
                   <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" data-dismiss="modal">{% trans "Cancel" %}</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                     <input type="submit" class="btn btn-danger" value='{% trans "Confirm Delete" %}'>
                   </div>
               </form>
@@ -1529,7 +1542,7 @@
                                                         <input type='hidden' name='dataset' value='{{gloss.lemma.dataset.id}}'>
                                                         <input type='hidden' name='senseid' value='{{sense.id}}'>
                                                         <div class="modal-footer">
-                                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                             <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                                         </div>
                                                     </form>
@@ -1578,7 +1591,7 @@
 
                                                         <div class="modal-footer">
                                                             <input class='btn btn-primary' value='{% trans "Update sense" %}' type='submit'>
-                                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                         </div>
                                                     </form>
                                                 </div>
@@ -1640,7 +1653,7 @@
                                                         </table>
 
                                                         <div class="modal-footer">
-                                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Close" %}</button>
+                                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Close" %}</button>
                                                         </div>
                                                     <!-- </form> -->
                                                 </div>
@@ -1708,7 +1721,7 @@
                                                                         <input type='hidden' name='examplesentenceid' value='{{examplesentence.id}}'>
                                                                         <input type='hidden' name='glossid' value='{{gloss.id}}'>
                                                                         <div class="modal-footer">
-                                                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                                             <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                                                         </div>
                                                                     </form>
@@ -1746,7 +1759,7 @@
                                                                             {% endfor %}
                                                                         {% endfor %}
                                                                         <div class="modal-footer">
-                                                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                                             <input type="submit" class="btn btn-primary" value='{% trans "Confirm edit" %}'>
                                                                         </div>
                                                                     </form>
@@ -1810,7 +1823,7 @@
                                                                             <br><br>
                                                                     {% endfor %}
                                                                     <div class="modal-footer">
-                                                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm add" %}'>
                                                                     </div>
                                                                 </form>
@@ -1855,7 +1868,7 @@
                                                     </table>
 
                                                     <div class="modal-footer">
-                                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm add" %}'>
                                                     </div>
                                                 </form>
@@ -1971,9 +1984,9 @@
                             <video id='videoplayer_other_media_{{pk}}' src="{{PREFIX_URL}}{{protected_media_url}}{{path}}"
                                    playsinline muted style="height:200px;width:auto;"></video>
                             <div id="buttonbar_other_media_{{pk}}" style="background-color:transparent;">
-                            <button class="btn" id="play_other_media_{{pk}}" onclick="play_other_media(this);" data-pk="{{pk}}"
+                            <button class="btn btn-video-control btn-video-control-light" id="play_other_media_{{pk}}" onclick="play_other_media(this);" data-pk="{{pk}}"
                                     style="font-size:16px;background-color:transparent;"><span class="bi bi-play-fill"></span></button>
-                            <button class="btn" id="pause_other_media_{{pk}}" onclick="pause_other_media(this);" data-pk="{{pk}}"
+                            <button class="btn btn-video-control btn-video-control-light" id="pause_other_media_{{pk}}" onclick="pause_other_media(this);" data-pk="{{pk}}"
                                     style="font-size:16px;background-color:transparent;"><span class="bi bi-pause-fill"></span></button>
                             </div>
                         </div>
@@ -2024,7 +2037,7 @@
             {% if gloss.has_nme_videos %}
                <table class='table table-responsive' style="text-align: left;width:80%;">
                 <tr style="overflow-x:auto;">
-                    <td style="display:inline-block;">
+                    <td class="td td-light" style="display:inline-block;">
                         <div>
                     {% for videonme in gloss.get_nme_videos %}
                         <div class="table-responsive" style="display:inline-block;">
@@ -2047,7 +2060,7 @@
                                           <input type='hidden' name='id' value='nmevideo_delete_{{videonme.id}}'>
                                           <input type='hidden' name='value' value='confirmed'>
                                           <div class="modal-footer">
-                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                             <input type="submit" class="btn btn-danger" value='{% trans "Confirm Delete" %}'>
                                           </div>
                                         </form>
@@ -2056,31 +2069,31 @@
                                   </div>
                              </div>
                            </td>
-                           <td>
+                           <td class="td td-light">
                                <div>
                                    <table>
                                    <tr>
-                                       <td>
+                                       <td class="td td-light">
                                            <div>
                                             {% if videonme.has_perspective_videos %}
                                             <div id="buttonbar_nme_{{videonme.offset}}-top" style="background-color:transparent;height:auto;">
                                                 {% if videonme.has_left_perspective %}
-                                                <button class="btn video_button_nme" id="show_nme_{{videonme.offset}}_left"
+                                                <button class="btn btn-video-control btn-video-control-light video_button_nme" id="show_nme_{{videonme.offset}}_left"
                                                         data-offset="{{videonme.offset}}" onclick="show_nme_left(this);"
-                                                        style="font-size:18px;background-color:transparent;">
-                                                    <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;"></span>
+                                                        style="font-size:18px;background-color:transparent;border:0;outline:0;">
+                                                    <span class="bi bi-camera-video-fill" style="transform:rotateZ(-30deg);rotateY(0deg);height:auto;border:0;outline:0;"></span>
                                                 </button>
                                                 {% endif %}
-                                            <button class="btn video_button_nme active" id="show_nme_{{videonme.offset}}_middle"
+                                            <button class="btn btn-video-control btn-video-control-light video_button_nme active" id="show_nme_{{videonme.offset}}_middle"
                                                     data-offset="{{videonme.offset}}" onclick="show_nme_middle(this);"
-                                                    style="font-size:18px;background-color:transparent;">
+                                                    style="font-size:18px;background-color:transparent;border:0;outline:0;">
                                                 <span class="bi bi-person-fill"></span>
                                             </button>
                                                 {% if videonme.has_right_perspective %}
-                                                <button class="btn video_button_nme" id="show_nme_{{videonme.offset}}_right"
+                                                <button class="btn btn-video-control btn-video-control-light video_button_nme" id="show_nme_{{videonme.offset}}_right"
                                                         data-offset="{{videonme.offset}}" onclick="show_nme_right(this);"
-                                                        style="font-size:18px;background-color:transparent;">
-                                                    <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;"></span></button>
+                                                        style="font-size:18px;background-color:transparent;border:0;outline:0;">
+                                                    <span class="bi bi-camera-video-fill" style="transform:rotateZ(210deg);height:auto;border:0;outline:0;"></span></button>
                                                 {% endif %}
                                             </div>
                                             {% endif %}
@@ -2110,10 +2123,10 @@
                                                 {% endif %}
                                                 </div>
                                                 <div id="buttonbar_nme_{{videonme.offset}}" style="background-color:transparent;">
-                                                <button class="btn" id="play_nme_{{videonme.offset}}_perspective"
+                                                <button class="btn btn-video-control btn-video-control-light" id="play_nme_{{videonme.offset}}_perspective"
                                                         onclick="play_perspective_nme(this);" data-offset="{{videonme.offset}}"
                                                         style="font-size:16px;background-color:transparent;"><span class="bi bi-play-fill"></span></button>
-                                                <button class="btn" id="pause_nme_{{videonme.offset}}_perspective"
+                                                <button class="btn btn-video-control btn-video-control-light" id="pause_nme_{{videonme.offset}}_perspective"
                                                         onclick="pause_perspective_nme(this);" data-offset="{{videonme.offset}}"
                                                         style="font-size:16px;background-color:transparent;"><span class="bi bi-pause-fill"></span></button>
                                                 </div>
@@ -2121,13 +2134,13 @@
                                         </td>
                                    </tr>
                                    <tr class="read_only_nme">
-                                   <td>
+                                   <td class="td td-light">
                                    <table class="table table-sm table-condensed" style="border-spacing: 3px 12px;margin-top:10px;">
                                    {% with nme_video_descriptions|get_item:videonme as nme_descriptions %}
                                    {% for lang, description in nme_descriptions.items %}
                                    <tr>
-                                        <td style="width:100;">{{lang.name}}:</td>
-                                        <td style="width:400px;">{{description}}</td>
+                                        <td class="td td-light" style="width:100;">{{lang.name}}:</td>
+                                        <td class="td td-light" style="width:400px;">{{description}}</td>
                                     </tr>
                                    {% endfor %}
                                    {% endwith %}
@@ -2135,7 +2148,7 @@
                                    </td>
                                    </tr>
                                    <tr class="edit_only_nme">
-                                       <td>
+                                       <td class="td td-light">
                                        <div>
                                        <form action="{{PREFIX_URL}}/dictionary/update/update_gloss_nmevideo/{{gloss.id}}/{{videonme.id}}"
                                              method='POST' id="nmevideo_update_{{videonme.id}}">
@@ -2144,10 +2157,10 @@
                                         {% with nme_video_descriptions|get_item:videonme as nme_descriptions %}
                                         {% for lang, description in nme_descriptions.items %}
                                         <tr>
-                                            <td>
+                                            <td class="td td-light">
                                                 <label>{{lang.name}}</label>
                                             </td>
-                                            <td>
+                                            <td class="td td-light">
                                                 <input id='nmevideo_description_{{videonme.id}}_{{lang.language_code_2char}}'
                                                        name='nmevideo_description_{{videonme.id}}_{{lang.language_code_2char}}'
                                                        value="{{description}}"
@@ -2157,17 +2170,17 @@
                                         {% endfor %}
                                         {% endwith %}
                                         <tr>
-                                            <td>
+                                            <td class="td td-light">
                                                    <label>{% trans "Index" %}</label>
                                             </td>
-                                            <td>
+                                            <td class="td td-light">
                                                    <input type="number" id='nmevideo_offset_{{videonme.id}}' name='nmevideo_offset_{{videonme.id}}'
                                                           value={{videonme.offset}}
                                                           size=3 min=0 style="width:5em;" >
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td>
+                                            <td class="td td-light">
                                                 <button class='btn btn-primary quick_update_nmevideo' data-value="{{videonme.id}}"
                                                         id="nme_video_update_save_{{videonme.id}}" type='button'>{% trans "Save" %}</button>
                                             </td>
@@ -2212,7 +2225,7 @@
                             <td>{{nmevideoform.videofile}}</td>
                           </tr>
                           <tr>
-                            <td id="nmevideo-buttons">
+                            <td class="td td-light" id="nmevideo-buttons">
                                 <input class='btn btn-primary' type='submit' value='Upload' />
                             </td>
                           </tr>
@@ -2278,7 +2291,7 @@
                 {% else %}
                 <tr class="empty_row_morphology">
                 {% endif %}
-               <td id="sequential_morphology_row">
+               <td class="td td-light" id="sequential_morphology_row">
                <table class='table table-sm table-condensed table-condensed-light'>
                    <tbody class="tbody tbody-light">
                    <tr>
@@ -2295,7 +2308,7 @@
 
                    <tr>
                        {% if "change_dataset" in dataset_perms %}
-                         <td style='width:2em;' class="edit_only_morphology">
+                         <td style='width:2em;' class="edit_only_morphology td td-light">
                             <span class='bi bi-trash morphology-definition-delete' data-bs-toggle='modal' data-bs-target='#delete_morphology-definition_modal_{{morphdef.id}}'></span>
 
                              <div class="modal fade" id="delete_morphology-definition_modal_{{morphdef.id}}" role="dialog" aria-labelledby="#modalTitleComp" aria-hidden="true">
@@ -2313,7 +2326,7 @@
                                           <input type='hidden' name='id' value='morphology-definition-delete_{{morphdef.id}}'>
                                           <input type='hidden' name='value' value='confirmed'>
                                           <div class="modal-footer">
-                                            <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                            <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                             <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                           </div>
                                       </form>
@@ -2324,7 +2337,7 @@
 
                         </td>
                         {% else %}
-                        <td style='width:2em;' class="edit_only_morphology"></td>
+                        <td style='width:2em;' class="edit_only_morphology td td-light"></td>
                         {% endif %}
                         <td class="td td-light" id='morphology-definition-role_{{morphdef.id}}' >{{translated_role}}</td>
                         <td class="td td-light" id='morphology-definition-morpheme_{{morphdef.id}}'><a href='{% url "dictionary:admin_gloss_view" pk=morphdef.morpheme.pk %}'>{{sign_display}}</a></td>
@@ -2413,7 +2426,7 @@
                                       <input type='hidden' name='id' value='morpheme-definition-delete_{{morpheme.pk}}'>
                                       <input type='hidden' name='value' value='confirmed'>
                                       <div class="modal-footer">
-                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                       </div>
                                   </form>
@@ -2424,11 +2437,11 @@
 
                     </td>
                     {% else %}
-                    <td style='width:2em;' class="edit_only_morphology"></td>
+                    <td style='width:2em;' class="edit_only_morphology td td-light"></td>
                     {% endif %}
-                    <td id='morpheme-definition_{{morpheme.pk}}'>
+                    <td id='morpheme-definition_{{morpheme.pk}}' class="td td-light">
                         <a href='{% url "dictionary:admin_morpheme_view" pk=morpheme.morpheme.pk %}'>{{morph_display}} ({{morpheme_type}})</a></td>
-                    <td id='morpheme-definition-meaning_{{morpheme.pk}}'>{{morpheme.role}}</td>
+                    <td id='morpheme-definition-meaning_{{morpheme.pk}}' class="td td-light">{{morpheme.role}}</td>
                </tr>
                 {% endfor %}
             </table>
@@ -2475,7 +2488,7 @@
             {% else %}
             <tr class="empty_row_morphology">
             {% endif %}
-            <td id="blend_morphology_row" >
+            <td id="blend_morphology_row" class="td td-light">
             <table class='table table-sm table-condensed'>
                 <tr>
                     <th class="th th-light" colspan="4">{% trans "Blend Morphology" %}</th>
@@ -2489,7 +2502,7 @@
                 <tr>
                     <!-- Facility to delete this blend -->
                     {% if "change_dataset" in dataset_perms %}
-                     <td style='width:2em;' class="edit_only_morphology">
+                     <td style='width:2em;' class="edit_only_morphology td td-light">
                         <span class='bi bi-trash blend-definition-delete' data-bs-toggle='modal'
                               data-bs-target='#delete_blend-definition_modal_{{blend.pk}}'></span>
 
@@ -2509,7 +2522,7 @@
                                       <input type='hidden' name='id' value='blend-definition-delete_{{blend.pk}}'>
                                       <input type='hidden' name='value' value='confirmed'>
                                       <div class="modal-footer">
-                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                       </div>
                                   </form>
@@ -2520,10 +2533,10 @@
 
                     </td>
                     {% else %}
-                    <td style='width:2em;' class="edit_only_morphology"></td>
+                    <td style='width:2em;' class="edit_only_morphology td td-light"></td>
                     {% endif %}
-                    <td id='blend-definition_{{blend.pk}}'><a href='{% url "dictionary:admin_gloss_view" pk=blend.glosses.pk %}'>{{blend_display}}</a></td>
-                    <td id='blend-definition-role_{{blend.pk}}'>{{blend.role}}</td>
+                    <td id='blend-definition_{{blend.pk}}' class="td td-light"><a href='{% url "dictionary:admin_gloss_view" pk=blend.glosses.pk %}'>{{blend_display}}</a></td>
+                    <td id='blend-definition-role_{{blend.pk}}' class="td td-light">{{blend.role}}</td>
                </tr>
                 {% endfor %}
             </table>
@@ -2631,8 +2644,8 @@
                  {% endfor %}
             </tr>
             <tr>
-                <td></td>
-                <td>
+                <td class="td td-light"></td>
+                <td class="td td-light">
                     {% if gloss.get_video_url %}
                         <div id="player_variation_{{gloss.id}}" style="display:table-cell;" >
                             <video id='videoplayer_variation_{{gloss.id}}' src="{{protected_media_url}}{{gloss.get_video_url}}" onmouseover="this.play()"
@@ -4109,7 +4122,7 @@
                                       <input type='hidden' name='id' value='relationdelete_{{rel.id}}'>
                                       <input type='hidden' name='value' value='confirmed'>
                                       <div class="modal-footer">
-                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                       </div>
                                   </form>
@@ -4220,7 +4233,7 @@
                                       <input type='hidden' name='id' value='relationforeign-delete_{{rel.id}}'>
                                       <input type='hidden' name='value' value='confirmed'>
                                       <div class="modal-footer">
-                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                       </div>
                                   </form>
@@ -4480,7 +4493,7 @@
                                   <input type='hidden' name='id' value='definitiondelete_{{def.id}}'>
                                   <input type='hidden' name='value' value='confirmed'>
                                   <div class="modal-footer">
-                                    <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                    <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                     <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                   </div>
                               </form>
@@ -4672,7 +4685,7 @@
                                   <input type='hidden' name='id' value='provenancedelete_{{prov.id}}'>
                                   <input type='hidden' name='value' value='confirmed'>
                                   <div class="modal-footer">
-                                    <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                    <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                     <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                   </div>
                               </form>
@@ -4815,7 +4828,7 @@
                                                 <input type='hidden' name='dataset' value='{{gloss.lemma.dataset.id}}'>
                                                 <input type='hidden' name='annotatedsentenceid' value='{{annotated_sentence.id}}'>
                                                 <div class="modal-footer">
-                                                    <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                                    <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                                     <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                                 </div>
                                             </form>
@@ -4966,7 +4979,7 @@
                                       <input type='hidden' name='id' value='other-media-delete_{{pk}}'>
                                       <input type='hidden' name='value' value='confirmed'>
                                       <div class="modal-footer">
-                                        <button type="button" class="btn btn-default btn-default-light" data-dismiss="modal">{% trans "Cancel" %}</button>
+                                        <button type="button" class="btn btn-default btn-default-light" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                                         <input type="submit" class="btn btn-primary" value='{% trans "Confirm Delete" %}'>
                                       </div>
                                   </form>

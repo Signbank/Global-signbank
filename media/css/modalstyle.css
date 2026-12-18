@@ -2,7 +2,7 @@
 .modal-sense {
     display: none; /* Hidden by default */
     position: fixed; /* Stay in place */
-    z-index: 9999; /* Sit on top */
+    z-index: 1050; /* Sit on top */
     width: auto;
     height: auto; /* Full height */
     overflow: auto; /* Enable scroll if needed */

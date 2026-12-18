@@ -1,12 +1,14 @@
-<!DOCTYPE html>
 {% load django_bootstrap5 %}
 {% load stylesheet %}
 {% load i18n %}
 {% get_current_language as LANGUAGE_CODE %}
+{% block bootstrap5_title %}
+{% blocktrans %}Global Signbank{% endblocktrans %}
+{% endblock %}
 
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" style="background-color:var(--ultron);color:var(--beam);background-size:cover;">
   <head>
-    <title>{% block bootstrap3_title %}Global Signbank{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css">
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css">
@@ -17,10 +19,12 @@
     <link rel="stylesheet" href="{{STATIC_URL}}css/minimalistic_language_picker.css">
 
     <link rel="icon" type="image/png" href="{{ STATIC_URL }}images/favicon.png">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"></script>
 
     {% block extrahead %}{% endblock %}
   </head>
-  <body class='body body-light' style="background-color:var(--ultron);color:var(--beam);background-size:cover;">
+  <body class='body body-light m-0' style="background-color:var(--ultron);color:var(--beam);background-size:cover;">
+
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
@@ -43,7 +47,6 @@
     </div>
 
     <script src='{{ STATIC_URL}}js/jquery-3.6.2.min.js'></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"></script>
     <script type="text/javascript" src="{{STATIC_URL}}js/minimalistic_language_picker.js"></script>
     <script type="text/javascript" src="{{ STATIC_URL }}js/dark-mode-toggles.js"></script>
 

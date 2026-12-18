@@ -57,8 +57,8 @@
     {% endif %}
 </div>
 
-<div id="signinfo" class='navbar navbar-collapse' style="background-color:inherit;border:0;">
-    <div id="view_tabs" style="margin-right:15px;margin-top:10px;z-index:100;" class='view-tabs view-tabs-light'>
+<div class="navbar navbar-light container-fluid" id="signinfo" style="background-color:inherit;border-top:10px;padding-top:40px;">
+	<div id="view_tabs" style="margin-right:15px;margin-top:10px;z-index:75;" class='view-tabs view-tabs-light flex-row'>
 	<ul class='nav nav-tabs nav-tabs-light'>
 		{% if gloss.lemma.dataset.is_public and gloss.inWeb %}
 		<li class="nav-item">
@@ -227,7 +227,7 @@
 					<td class="td td-light" id='rel_{{role.machine_value}}_subhndsh'>{{ relation.target.display_subhndsh }}</td>
 					<td class="td td-light" id='rel_{{role.machine_value}}_locprim'>{{ relation.target.display_locprim }}</td>
 			  {% load underscore_to_space %}
-			  <td>{% for tag in relation.target.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
+			  <td class="td td-light">{% for tag in relation.target.tags %}<span class='tag'>{{tag.name|underscore_to_space}}</span> {% endfor %}</td>
 		  </tr>
 		{% endwith %}
 		{% endwith %}
@@ -255,7 +255,7 @@
 		  </tr>
 		 {% endif %}
 		   </thead>
-		<tbody>
+		<tbody class="tbody tbody-light">
 		 {% for gl, sensetranslations_per_language, gl_display in variants %}
 		  <tr>
 			  <td class="td td-light">{%if gl.get_image_path %}

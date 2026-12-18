@@ -42,13 +42,18 @@
   --bs-btn-padding-x: 0.75rem;
   --bs-btn-font-size: 0.875rem; /* 14px */
 }
+.navbar {
+  --bs-navbar-padding-x: 0;
+  --bs-navbar-padding-y: 0;
+  z-index: 1030;
+}
 html,
-body {
+body, .page-wrapper {
   height: 100%;
-  margin: 0;
-  padding: 0;
-  background-color: white;
-  color: black;
+  margin-top: 0;
+  padding-top: 0;
+  background-color: var(--ultron);
+  color: var(--beam);
   /* The html and body elements cannot have any padding or margin. */
   font-size: 14px; /* Scales all rem units across the entire page */
 }
@@ -438,7 +443,7 @@ table {
   border: 2px solid var(--typeahead-color);
   background-color: var(--typeahead-background);
   opacity: 0.99;
-  z-index: 9999 !important;
+  z-index: 1050 !important;
   border-radius: 8px;
   outline: none;
 }
@@ -476,7 +481,7 @@ table {
   background: 1px solid var(--typeahead-background);
   background-color: var(--typeahead-background);
   opacity: 0.99;
-  z-index: 9999;
+  z-index: 1050;
   border-radius: 8px;
 }
 
@@ -500,7 +505,7 @@ table {
 
 .tt-menu {
     border: 1px solid black;
-    z-index: 100000 !important;
+    z-index: 1050 !important;
     max-height: 25em;
     overflow-y: auto;
 }
@@ -854,6 +859,7 @@ table .table-bordered {
 
 :root {
     --body-bg: #ffffff;
+    --navbar-height: 400px;
 }
 
 body {
@@ -889,6 +895,10 @@ input {
 .modal {
     background-color: var(--ultron);
     color: var(--beam);
+    z-index: 1055;
+}
+.modal-backdrop {
+    z-index: 1050;
 }
 .modal-dialog {
     border: solid 0.5px var(--beam) !important;
@@ -943,6 +953,10 @@ input {
 .pull-right {
     background-color: inherit;
     color: inherit !important;
+}
+.btn-default {
+    background-color: var(--button-default);
+    color: white;
 }
 .view-tabs-dark {
     background-color: var(--dark-mode-very-dark) !important;
@@ -1079,6 +1093,9 @@ input:focus, input.form-control:focus {
     background-color: var(--button-default) !important;
     color: white !important;
     border-color: var(--button-default) !important;
+}
+.btn-video-control-dark {
+    color: white;
 }
 .td-dark > textarea {
     background-color: var(--text-container-dark-input-fill) !important;

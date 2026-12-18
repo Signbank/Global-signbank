@@ -91,22 +91,17 @@ var csrf_token = '{{csrf_token}}';
     color: #428bca;
     background-color: transparent;
 }
-.modal-backdrop.show {
-    opacity: 0.5;
-}
-.modal-content {
-    opacity: 1;
-    background-color: grey;
-}
 .edit_query {
-    background-color: grey;
     border: none;
     outline: none;
 }
 .edit_query > form > textarea {
     outline: 1px solid red;
-    background-color: lightgrey;
+    border: solid 0.5px red !important;
     color: red;
+}
+.modal-dialog {
+    margin-top: calc(var(--navbar-height) + 1rem);
 }
 </style>
 {% endblock %}
@@ -210,7 +205,7 @@ var csrf_token = '{{csrf_token}}';
             </div>
         </div>
 
-        <div class="modal fade" id="edit_query_modal_{{query.id}}" tabindex="-1" role="dialog"
+        <div class="modal fade" id="edit_query_modal_{{query.id}}"
                  aria-labelledby="#modalTitleEdit_{{query.id}}" aria-hidden="true">
              <div class="modal-dialog modal-lg">
                 <div class="modal-content">
@@ -221,11 +216,10 @@ var csrf_token = '{{csrf_token}}';
                       <p>{% trans "Update the description of this query." %}</p>
                       <form action="{% url 'dictionary:update_query' query.id %}" method='post'>
                       {% csrf_token %}
-                      <table class='table table-condensed table-condensed-light'
-                             style="background-color:grey !important;">
+                      <table class='table table-condensed table-condensed-light'>
                         <tr>
-                            <th style='width:10em;background-color:inherit;'>{% trans "Query Name" %}</th>
-                            <td class='edit edit_query' id='queryname' style='background-color:inherit;'
+                            <th class="th th-light" style='width:10em;background-color:inherit;'>{% trans "Query Name" %}</th>
+                            <td class='edit edit_query td td-light' id='queryname'
                                 data-queryid="{{query.id}}"
                                 data-editposturl="{% url 'dictionary:update_query' query.id %}"
                                 aria-placeholder="{{query.queryName}}">{{query.queryName}}</td>

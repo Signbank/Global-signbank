@@ -29,7 +29,7 @@ function configure_edit() {
     $.fn.editable.defaults['tooltip'] = 'Click to edit...';
     $.fn.editable.defaults['placeholder'] = '-';
     $.fn.editable.defaults['submit'] = '<button class="btn btn-primary" type="submit">Save</button>';
-    $.fn.editable.defaults['cancel'] = '<button class="btn btn-default" type="cancel">Cancel</button>';
+    $.fn.editable.defaults['cancel'] = '<button class="btn btn-secondary btn-default btn-default-light" type="cancel">Cancel</button>';
     // the cols and rows are set for the queryName Field
     // because of the implementation and use of editable in "single object" templates in the rest of the code
     // this is modified here to decrease the size of the textarea type, used in the edit_query editable

@@ -101,13 +101,13 @@ legend
 }
 
 .modal-backdrop {
-  z-index: 1040 !important;
+  z-index: 1050 !important;
   position: relative;
 }
 
 .modal-dialog {
   margin: 300px auto;
-  z-index: 1100 !important;
+  z-index: 1055 !important;
   background-color: inherit;
   color: inherit;
 }
@@ -126,6 +126,7 @@ legend
     position: fixed;
     background-color: #ffffff;
     color: black;
+    z-index: 1030;
 }
 
 .navbar-fixed-top {
